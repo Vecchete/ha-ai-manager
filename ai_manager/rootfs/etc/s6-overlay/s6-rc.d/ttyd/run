@@ -1,0 +1,20 @@
+#!/bin/bash
+# The terminal, with the options the Claude add-on's had. It listens on a Unix socket that only nginx reaches, and it
+# runs without the container's environment, so the Supervisor token stays out of the agents' shells. Its command,
+# `ai-manager terminal`, becomes the agent user and joins the one tmux session every tab shares, opening in the
+# Home folder.
+mkdir -p /run/ai-manager
+rm -f /run/ai-manager/ttyd.sock
+export HOME=/data/home
+exec /usr/local/bin/ttyd \
+    --interface /run/ai-manager/ttyd.sock \
+    --socket-owner www-data:www-data \
+    --writable \
+    --ping-interval 30 \
+    --url-arg \
+    -t enableZmodem=true \
+    -t fontSize=14 \
+    -t disableLeaveAlert=true \
+    -t titleFixed="AI Manager" \
+    -t 'theme={"background":"#111318"}' \
+    /usr/bin/ai-manager terminal

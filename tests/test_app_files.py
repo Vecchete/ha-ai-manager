@@ -1,0 +1,314 @@
+"""The app folder: config.yaml, translations, versions, scripts, nginx, and what the repository must never hold."""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+
+import yaml
+
+from conftest import APP, ROOT, build_arg
+
+CONFIG = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
+CONTAINER = json.loads((APP / "rootfs" / "etc" / "ai-manager" / "container.json").read_text(encoding="utf-8"))
+NGINX = (APP / "rootfs" / "etc" / "nginx" / "nginx.conf").read_text(encoding="utf-8")
+
+# Zero-width and joiner characters, bidirectional controls, word joiners, the byte order mark
+# and the tag block. Built from code points so this file holds none of them itself.
+INVISIBLE_RANGES = [(0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0x2066, 0x2069),
+                    (0xFEFF, 0xFEFF), (0xE0000, 0xE007F)]
+INVISIBLE = re.compile("[" + "".join(f"{re.escape(chr(a))}-{re.escape(chr(b))}" for a, b in INVISIBLE_RANGES) + "]")
+
+
+def test_required_keys_and_versions():
+    for key in ("name", "version", "slug", "description", "arch"):
+        assert CONFIG[key]
+    assert CONFIG["init"] is False
+    assert "image" not in CONFIG
+    changelog = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.search(r"^## " + re.escape(CONFIG["version"]) + r"\b", changelog, re.M)
+    assert build_arg("BUILD_VERSION") == CONFIG["version"]
+    assert CONTAINER["version"] == CONFIG["version"]
+    assert CONTAINER["contract"] == 4
+
+
+def test_the_rights_of_the_container():
+    assert CONFIG["hassio_api"] and CONFIG["hassio_role"] == "manager"
+    assert CONFIG["homeassistant_api"] and CONFIG["auth_api"]
+    assert CONFIG["host_network"] is False
+    assert CONFIG["homeassistant"] == "2026.12.0"
+    maps = {entry["type"]: entry["read_only"] for entry in CONFIG["map"]}
+    assert maps == {"homeassistant_config": False, "app_config": False, "all_app_configs": False, "share": False,
+                    "media": False, "backup": False, "local_apps": False, "ssl": True}
+
+
+def test_only_the_page_and_yep_anywhere_are_published():
+    ports = CONFIG["ports"]
+    assert ports["8443/tcp"] == 8765 and ports["3400/tcp"] == 3401
+    assert {name for name, host in ports.items() if host is not None} == {"8443/tcp", "3400/tcp"}
+    assert set(CONFIG["ports_description"]) == set(ports)
+
+
+def test_the_options_are_the_ones_the_engine_reads():
+    assert CONFIG["options"] == {"home_repository": "", "log_level": "info"}
+    assert CONFIG["schema"] == {"github_token": "password", "home_repository": "str?",
+                                "log_level": "list(debug|info|warning|error)"}
+
+
+# Ports of the engine's definitions that never reach the LAN, so the Network section leaves them out: GenieACS's
+# database and its API listen on the loopback only (the API has no login), and the remote-control daemons listen on no
+# port at all (the number only names the process for the engine).
+NOT_ON_THE_LAN = {"27017/tcp", "7557/tcp", "8940/tcp", "8941/tcp", "8942/tcp"}
+
+
+def test_every_port_of_the_engine_is_listed(service):
+    ports = set()
+    for definition in (service / "mcp-servers").glob("*.jsonc"):
+        match = re.search(r'"port":\s*(\d+)', definition.read_text(encoding="utf-8"))
+        if match:
+            ports.add(f"{match.group(1)}/tcp")
+    listed = set(CONFIG["ports"])
+    assert NOT_ON_THE_LAN <= ports, sorted(NOT_ON_THE_LAN - ports)
+    assert not NOT_ON_THE_LAN & listed, sorted(NOT_ON_THE_LAN & listed)
+    assert ports - NOT_ON_THE_LAN <= listed, sorted(ports - NOT_ON_THE_LAN - listed)
+    # The page and Yep Anywhere are the app's own, not definitions of the engine.
+    assert listed - ports == {"8443/tcp", "3400/tcp"}
+
+
+def test_the_image_is_new_enough_for_the_engine(service):
+    needs = int((service / "container-contract").read_text(encoding="utf-8").strip())
+    assert CONTAINER["contract"] >= needs
+
+
+def test_the_backups_leave_out_what_the_engine_reinstalls():
+    excluded = set(CONFIG["backup_exclude"])
+    for folder in ("runtimes", "npm", "venvs", "uv-tools", "projects", "logs"):
+        assert f"home/.local/share/ai-manager/{folder}/**" in excluded
+    assert "app/ai-manager/.venv/**" in excluded
+    # what holds the work and the sign-ins is never left out
+    assert not any(entry.startswith(("home/.ssh", "claude", "workspace", "home/.claude")) for entry in excluded)
+    assert "home/.local/share/ai-manager/state/**" not in excluded
+
+
+def test_every_option_and_port_is_translated():
+    translations = yaml.safe_load((APP / "translations" / "en.yaml").read_text(encoding="utf-8"))
+    names = translations["configuration"]
+    assert set(names) == set(CONFIG["schema"])
+    for entry in names.values():
+        assert entry["name"] and entry["description"]
+    assert set(translations["network"]) == set(CONFIG["ports"])
+
+
+def test_scripts_are_executable():
+    scripts = list((APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d").glob("*/run"))
+    scripts.append(APP / "rootfs" / "usr" / "bin" / "ai-manager")
+    assert len(scripts) == 5
+    for script in scripts:
+        assert os.access(script, os.X_OK), script
+
+
+def test_the_agent_user_and_its_terminal():
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    assert "useradd --uid 1000 --user-group --home-dir /data/home" in dockerfile and " agent " in dockerfile
+    assert "agent ALL=(ALL) NOPASSWD:ALL" in dockerfile and "visudo -cf /etc/sudoers.d/agent" in dockerfile
+    assert "python3-cryptography" in dockerfile and "lrzsz" in dockerfile
+    ttyd = (APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d" / "ttyd" / "run").read_text(encoding="utf-8")
+    for option in ("--writable", "--ping-interval 30", "enableZmodem=true", "fontSize=14", '{"background":"#111318"}'):
+        assert option in ttyd, option
+    assert ttyd.rstrip().endswith("/usr/bin/ai-manager terminal") and "with-contenv" not in ttyd
+    tmux = (APP / "rootfs" / "etc" / "tmux.conf").read_text(encoding="utf-8")
+    for line in ('set -g default-command "/bin/bash -l"', "set -g history-limit 50000", "set -g mouse on",
+                 'set -g status-style "bg=#1f2430,fg=#c8d0e0"', 'set -g status-right "%H:%M %d-%b"'):
+        assert line in tmux, line
+
+
+def test_only_ingress_reaches_the_terminal():
+    ingress = NGINX[NGINX.index("listen 8099"):NGINX.index("listen 8443")]
+    lan = NGINX[NGINX.index("listen 8443"):NGINX.index("listen 3400")]
+    assert "allow 172.30.32.2;" in ingress and "deny all;" in ingress
+    assert "location /terminal/" in ingress and "ttyd.sock" in ingress
+    assert "terminal" not in lan and "ttyd" not in lan
+    assert "ssl_certificate /data/tls/cert.pem" in lan
+
+
+def test_the_lan_port_listens_on_both_families_and_sends_plain_http_to_https():
+    lan = NGINX[NGINX.index("listen 8443"):NGINX.index("listen 3400")]
+    assert "listen 8443 ssl default_server;" in lan and "listen [::]:8443 ssl default_server;" in lan
+    # The published port is not the container's 8443, so the redirect names the host the browser sent.
+    assert "error_page 497 =301 https://$http_host$request_uri;" in lan
+    assert "$server_port" not in NGINX and "8443$request_uri" not in NGINX
+    ingress = NGINX[NGINX.index("listen 8099"):NGINX.index("listen 8443")]
+    assert "[::]" not in ingress and "error_page 497" not in ingress
+
+
+def test_nginx_follows_the_engines_contract():
+    ingress = NGINX[NGINX.index("listen 8099"):NGINX.index("listen 8443")]
+    lan = NGINX[NGINX.index("listen 8443"):NGINX.index("listen 3400")]
+    assert NGINX.count("proxy_pass http://127.0.0.1:8766;") == 5 and "proxy_pass http://127.0.0.1:8766/" not in NGINX
+    assert "root /usr/share/ai-manager-shell;" in ingress and "location = /" in ingress
+    assert "proxy_read_timeout 900s;" in ingress and "proxy_read_timeout 900s;" in lan
+    for header in ("X-Forwarded-Host $http_x_forwarded_host", "X-Forwarded-Proto $http_x_forwarded_proto",
+                   "X-Forwarded-Prefix $http_x_forwarded_prefix"):
+        assert header in ingress, header
+    for header in ("Host $http_host", "X-Forwarded-Host $http_host", "X-Forwarded-Proto https", 'X-Forwarded-Prefix ""'):
+        assert header in lan, header
+    assert "X-Forwarded-Prefix $http_x_forwarded_prefix" not in lan
+    for path in ("(health|busy)", "(admin|welcome)"):
+        assert path in ingress, path
+    # the page frames itself for the shell: nothing here sets or hides a framing header
+    assert "X-Frame-Options" not in NGINX and "Content-Security-Policy" not in NGINX and "proxy_hide_header" not in NGINX
+
+
+YEP = NGINX[NGINX.index("listen 3400"):NGINX.index("listen 3000")]
+GENIEACS = NGINX[NGINX.index("listen 3000"):]
+
+
+def test_yep_is_fronted_with_https_on_both_families_and_plain_http_goes_to_https():
+    assert "listen 3400 ssl;" in YEP and "listen [::]:3400 ssl;" in YEP
+    assert "error_page 497 =301 https://$http_host$request_uri;" in YEP
+    assert "ssl_certificate /data/tls/cert.pem;" in YEP and "ssl_certificate_key /data/tls/key.pem;" in YEP
+    assert "ssl_protocols TLSv1.2 TLSv1.3;" in YEP
+    assert "Strict-Transport-Security" not in NGINX
+
+
+def test_yep_is_proxied_to_the_port_the_image_declares_with_the_upgrade_headers():
+    fronted = CONTAINER["fronted"]
+    assert fronted["3400"] == 3402
+    assert f"proxy_pass http://127.0.0.1:{fronted['3400']};" in YEP
+    # the container's own port is the one the app publishes, the loopback one is not published
+    assert f"{fronted['3400']}/tcp" not in CONFIG["ports"]
+    for line in ("proxy_http_version 1.1;", "proxy_set_header Upgrade $http_upgrade;",
+                 "proxy_set_header Connection $connection_upgrade;", "proxy_set_header Host $http_host;",
+                 "proxy_set_header X-Forwarded-Proto https;", "proxy_read_timeout 1d;", "client_max_body_size 100m;"):
+        assert line in YEP, line
+    assert "map $http_upgrade $connection_upgrade" in NGINX
+
+
+def test_genieacs_is_fronted_with_https_on_both_families_and_plain_http_goes_to_https():
+    assert "listen 3000 ssl;" in GENIEACS and "listen [::]:3000 ssl;" in GENIEACS
+    assert "error_page 497 =301 https://$http_host$request_uri;" in GENIEACS
+    assert "ssl_certificate /data/tls/cert.pem;" in GENIEACS and "ssl_certificate_key /data/tls/key.pem;" in GENIEACS
+    assert "ssl_protocols TLSv1.2 TLSv1.3;" in GENIEACS
+    assert "Strict-Transport-Security" not in NGINX
+
+
+def test_genieacs_is_proxied_to_the_port_the_image_declares_and_the_devices_ports_are_not_fronted():
+    fronted = CONTAINER["fronted"]
+    assert fronted == {"3400": 3402, "3000": 3001}
+    assert f"proxy_pass http://127.0.0.1:{fronted['3000']};" in GENIEACS
+    assert f"{fronted['3000']}/tcp" not in CONFIG["ports"]
+    for line in ("proxy_http_version 1.1;", "proxy_set_header Upgrade $http_upgrade;",
+                 "proxy_set_header Connection $connection_upgrade;", "proxy_set_header Host $http_host;",
+                 "proxy_set_header X-Forwarded-Proto https;", "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
+                 "proxy_read_timeout 1d;", "proxy_send_timeout 1d;", "client_max_body_size 1g;"):
+        assert line in GENIEACS, line
+    assert "listen 7547" not in NGINX and "listen 7567" not in NGINX
+    assert "7547" not in CONTAINER["fronted"] and "7567" not in CONTAINER["fronted"]
+
+
+def test_only_a_restore_upload_may_be_large():
+    assert NGINX.count("client_max_body_size 1m;") == 1
+    assert NGINX.count("client_max_body_size 100m;") == 1  # Yep Anywhere's uploads
+    assert NGINX.count("client_max_body_size 1g;") == 1  # GenieACS's firmware uploads
+    assert NGINX.count("client_max_body_size 2100m;") == 2
+    assert NGINX.count("location ~ ^/admin/backup/[^/]+/plan$") == 2
+    assert NGINX.count("proxy_request_buffering off;") == 2
+
+
+def _tracked_files():
+    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+                         capture_output=True, text=True, check=True).stdout.split("\n")
+    return [ROOT / p for p in out if p and (ROOT / p).is_file()]
+
+
+#: SHA-256 digests of the banned terms: no private or unrelated name, no old product name, host, account or address.
+#: The terms are written nowhere in the repository, in whole or in parts. A file's path and each line of its text are
+#: lowercased and split into tokens of [a-z0-9]+; a term matches when the digest of one token, or of two adjacent
+#: tokens of a line joined with "-" or with "", is in this set. To ban another, add the digest of its lowercase one
+#: token, or of its two tokens joined with "-", never the term.
+BANNED_DIGESTS = frozenset({
+    "c8de739e14c97e09b289ed9fa17f9fb4ff834cb40c90ba9f8fb3ed0939b69572",
+    "206a766fd331536616a636d608668fba6555ea3a735400977921c1732db63afd",
+    "e554acb4441b2667551010e193045f0ecdd501423d7b658b7bd8867a9fe557ca",
+    "d4fa2b445497c147fedf83f3b2f7454a45e090b0fc8a414e08b6069d6398b1b2",
+    "4c2eed7dffdab7904a2da34a0d20f6563077b0708f641db43339537d9906ce9a",
+    "e9769026fbc35a5c642d6222b3a282024e40e3c3ea4ebb838616a5909eb36bd1",
+    "eb2737dfa60135d64e2cdc780654436ec91cb11e1167e9c04ba4d383a35b2d4a",
+    "56584949957de203b0b6cb347b57e0553cb31115cc3049e9839b7fb944465a9b",
+    "ac83e62b50a351c798143ad94a200ca8cefa7f81a8bba87ec9554656862daf03",
+    "37421f554c2892cda3fd20145f16289a79b064e6c4b04d1898e70c54f50d039b",
+    "1b4c9133da73a711322404314402765ab0d23fd362a167d6f0c65bb215113d94",
+})
+
+
+def _banned_in(line, banned=BANNED_DIGESTS):
+    tokens = re.findall(r"[a-z0-9]+", line)
+    found = {hashlib.sha256(token.encode("utf-8")).hexdigest() for token in tokens}
+    for first, second in zip(tokens, tokens[1:]):
+        for joined in (first + "-" + second, first + second):
+            found.add(hashlib.sha256(joined.encode("utf-8")).hexdigest())
+    return found & banned
+
+
+def test_the_guard_matches_a_term_of_one_or_two_words():
+    digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
+    banned = frozenset({digest("alpha"), digest("beta-gamma")})
+    assert _banned_in("x-alpha_y", banned) == {digest("alpha")}
+    for text in ("beta-gamma", "beta_gamma", "beta.gamma", "beta/gamma", "beta gamma"):
+        assert _banned_in(text, banned) == {digest("beta-gamma")}, text
+    assert _banned_in("alphabet betagamma", banned) == set()
+
+
+def test_no_private_or_unrelated_names():
+    hits = []
+    for path in _tracked_files():
+        if path.suffix in (".png", ".ico"):
+            continue
+        name = str(path.relative_to(ROOT))
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for line in (name + "\n" + text).lower().splitlines():
+            hits += [f"{name}: {digest}" for digest in _banned_in(line)]
+    assert hits == []
+
+
+def test_no_invisible_characters():
+    hits = [str(p.relative_to(ROOT)) for p in _tracked_files()
+            if p.suffix not in (".png", ".ico") and INVISIBLE.search(p.read_text(encoding="utf-8", errors="replace"))]
+    assert hits == []
+
+
+def test_the_services():
+    rc = APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d"
+    assert {p.name for p in rc.iterdir()} == {"ai-manager", "init-ai-manager", "nginx", "ttyd", "user"}
+    assert (rc / "init-ai-manager" / "type").read_text(encoding="utf-8").strip() == "oneshot"
+    assert (rc / "ai-manager" / "type").read_text(encoding="utf-8").strip() == "longrun"
+    # Home Assistant's base images set no limit for starting the services: the oneshot has no timeout file
+    assert not list(rc.glob("*/timeout-*"))
+    init = (rc / "init-ai-manager" / "run").read_text(encoding="utf-8")
+    assert init.startswith("#!/command/with-contenv bash") and "aim_boot.py" in init
+    run = (rc / "ai-manager" / "run").read_text(encoding="utf-8")
+    assert "runuser -u agent -- env -i" in run and "HOME=/data/home" in run
+    assert run.rstrip().endswith("system service run") and "with-contenv" not in run and "SUPERVISOR" not in run
+    for name in ("ai-manager", "nginx", "ttyd"):
+        assert (rc / name / "dependencies.d" / "init-ai-manager").exists(), name
+        assert (rc / "user" / "contents.d" / name).exists(), name
+
+
+def test_the_command_runs_the_checkout_as_the_agent():
+    command = (APP / "rootfs" / "usr" / "bin" / "ai-manager").read_text(encoding="utf-8")
+    assert "/data/app/ai-manager/ai-manager" in command and "runuser -u agent -- env -i" in command
+    assert "tmux -u new-session -A -s ai-manager" in command and "/data/workspace/homeassistant" in command
+
+
+def test_the_image_is_thin():
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    code = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
+    # What AI Manager installs and updates itself stays out of the image.
+    for dropped in ("nodejs.org", "astral-sh/uv", "texlive", "pandoc", "ripgrep"):
+        assert dropped not in code, dropped
+    # The browser kindly-web-search drives and the tools the old Claude add-on gave the agents stay in.
+    for kept in ("git", "curl", "sudo", "python3-yaml", "python3-cryptography", "openssh-client", "nginx", "tmux",
+                 "chromium", "ffmpeg", "imagemagick", "exiftool", "poppler-utils",
+                 "TTYD_VERSION", "GH_VERSION", "COPY service.bundle /usr/lib/ai-manager/service.bundle"):
+        assert kept in dockerfile, kept

@@ -1,0 +1,7 @@
+#!/command/with-contenv bash
+# The boot: /data and its owners, the engine's checkout, the LAN certificate, then the engine's `app boot`.
+# No timeout file on purpose. Home Assistant's base images set S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 and s6-overlay has no
+# default limit since 3.1.6.2, so a cold start that clones repositories may take minutes. aim_boot.py holds its own
+# generous guard (15 minutes) around `app boot`.
+mkdir -p /run/ai-manager
+exec /usr/bin/python3 /usr/lib/ai-manager-boot/aim_boot.py
