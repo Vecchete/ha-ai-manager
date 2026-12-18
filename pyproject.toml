@@ -1,0 +1,11 @@
+[project]
+name = "ai-manager"
+version = "0.3.0"
+description = "The Home Assistant app around AI Manager Service: the image, the services, the terminal and the screen"
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = ["PyYAML>=6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

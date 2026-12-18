@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+/build/
+# The service's git bundle, made by the deploy
+/ai_manager/service.bundle

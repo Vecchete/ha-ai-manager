@@ -1,0 +1,47 @@
+#!/bin/bash
+# The ai-manager command. The application is the checkout in /data/app/ai-manager, which updates itself.
+# As root this runs it as the agent user, which owns the checkout and the agents' home. As the agent user it runs
+# it directly. `ai-manager terminal` is the image's own: the terminal's tmux session, which ttyd starts.
+set -u
+
+CHECKOUT=/data/app/ai-manager/ai-manager
+AGENT_HOME=/data/home
+AGENT_PATH="$AGENT_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+# Runs "$@" as the agent user from root, without the container's environment (the Supervisor token among it).
+as_agent() {
+    if [ "$(id -u)" -eq 0 ]; then
+        exec runuser -u agent -- env -i HOME="$AGENT_HOME" USER=agent LOGNAME=agent SHELL=/bin/bash \
+            PATH="$AGENT_PATH" LANG=C.UTF-8 TERM="${TERM:-xterm-256color}" "$@"
+    fi
+    exec "$@"
+}
+
+terminal() {
+    # The first folder that exists: the Home folder the engine clones, then its parent, then the home.
+    for folder in /data/workspace/homeassistant /data/workspace "$AGENT_HOME"; do
+        if [ -d "$folder" ]; then
+            cd "$folder" || continue
+            break
+        fi
+    done
+    if ! command -v tmux > /dev/null 2>&1; then
+        exec bash -l
+    fi
+    # One session every browser tab joins, so closing a tab never ends a running agent.
+    exec tmux -u new-session -A -s ai-manager -c "$PWD"
+}
+
+if [ "${1:-}" = terminal ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+        as_agent /usr/bin/ai-manager "$@"
+    fi
+    shift
+    terminal
+fi
+
+if [ ! -x "$CHECKOUT" ]; then
+    echo "ai-manager: $CHECKOUT is missing. The app prepares it at its start: look at the app's log." >&2
+    exit 127
+fi
+as_agent "$CHECKOUT" "$@"

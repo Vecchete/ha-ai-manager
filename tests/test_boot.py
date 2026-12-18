@@ -1,0 +1,443 @@
+"""The boot step, run in temporary folders: no network, no root, no GitHub."""
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+BOOT_FILE = Path(__file__).resolve().parents[1] / "ai_manager" / "rootfs" / "usr" / "lib" / "ai-manager-boot" / "aim_boot.py"
+spec = importlib.util.spec_from_file_location("aim_boot", BOOT_FILE)
+aim_boot = importlib.util.module_from_spec(spec)
+sys.modules["aim_boot"] = aim_boot
+spec.loader.exec_module(aim_boot)
+
+GIT = ["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c", "init.defaultBranch=main"]
+
+
+def git(*args, cwd=None):
+    return subprocess.run([*GIT, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(repo: Path, contract: int, note: str) -> str:
+    (repo / "container-contract").write_text(f"{contract}\n", encoding="utf-8")
+    (repo / "note.txt").write_text(note, encoding="utf-8")
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", note, cwd=repo)
+    return git("rev-parse", "HEAD", cwd=repo)
+
+
+def bundle_at(repo: Path, rev: str, out: Path) -> Path:
+    """A bundle whose main is the commit *rev*."""
+    work = out.parent / (out.name + ".work")
+    shutil.rmtree(work, ignore_errors=True)
+    git("clone", "-q", str(repo), str(work))
+    git("reset", "-q", "--hard", rev, cwd=work)
+    git("bundle", "create", str(out), "main", cwd=work)
+    return out
+
+
+@pytest.fixture(autouse=True)
+def _git_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "gh"))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+
+
+@pytest.fixture
+def service(tmp_path):
+    """A service repository with two commits, and a launcher that records what `app boot` is given."""
+    repo = tmp_path / "service"
+    repo.mkdir()
+    git("init", "-q", "-b", "main", cwd=repo)
+    launcher = repo / "ai-manager"
+    launcher.write_text('#!/bin/sh\ncat > "$AIM_TEST_STDIN"\necho "$@" > "$AIM_TEST_ARGS"\nexit "${AIM_TEST_EXIT:-0}"\n',
+                        encoding="utf-8")
+    launcher.chmod(0o755)
+    first = commit(repo, 4, "first")
+    second = commit(repo, 4, "second")
+    return repo, first, second
+
+
+def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
+    repo, first, second = service
+    data = tmp_path / "data"
+    data.mkdir(exist_ok=True)
+    container = tmp_path / "container.json"
+    container.write_text(json.dumps({"version": "0.5.0", "contract": contract}), encoding="utf-8")
+    skel = tmp_path / "skel"
+    skel.mkdir(exist_ok=True)
+    (skel / ".bashrc").write_text('# skel\nif [ "$color_prompt" = yes ]; then PS1="\\u@\\h"; fi\ncolor_prompt=yes\n',
+                                  encoding="utf-8")
+    (skel / ".profile").write_text("# profile\n", encoding="utf-8")
+    bundle = bundle_at(repo, rev or second, tmp_path / "service.bundle")
+    lines: list[str] = []
+    boot = aim_boot.Boot(data=data, bundle=bundle, container_file=container, skel=skel, log=lines.append)
+    boot.lines = lines
+    return boot
+
+
+def head(path: Path) -> str:
+    return git("rev-parse", "HEAD", cwd=path)
+
+
+# the layout ----------------------------------------------------------------------------------------------------
+
+def test_the_layout_and_the_claude_link(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.layout()
+    # genieacs: the engine runs GenieACS as the agent user, which cannot make a folder in /data itself.
+    for name in ("home", "claude", "workspace", "app", "genieacs"):
+        assert (boot.data / name).is_dir()
+    assert (boot.home / ".claude").is_symlink() and os.readlink(boot.home / ".claude") == str(boot.claude)
+    boot.layout()  # a second start changes nothing
+    assert os.readlink(boot.home / ".claude") == str(boot.claude)
+
+
+def test_a_real_claude_folder_of_0_4_moves_to_data_claude(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    (boot.home / ".claude").mkdir(parents=True)
+    (boot.home / ".claude" / ".credentials.json").write_text("{}", encoding="utf-8")
+    boot.claude.mkdir()
+    (boot.claude / "settings.json").write_text("{}", encoding="utf-8")
+    boot.layout()
+    assert (boot.home / ".claude").is_symlink()
+    assert (boot.claude / ".credentials.json").is_file() and (boot.claude / "settings.json").is_file()
+
+
+def test_a_claude_file_that_exists_on_both_sides_is_set_aside_not_lost(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    (boot.home / ".claude").mkdir(parents=True)
+    (boot.home / ".claude" / "settings.json").write_text("old", encoding="utf-8")
+    boot.claude.mkdir()
+    (boot.claude / "settings.json").write_text("new", encoding="utf-8")
+    boot.layout()
+    assert (boot.claude / "settings.json").read_text(encoding="utf-8") == "new"
+    assert (boot.home / ".claude.from-0.4" / "settings.json").read_text(encoding="utf-8") == "old"
+
+
+def test_the_old_files_go_and_the_agents_work_stays(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    for rel in ("app/releases/abc", "tools/bin", "servers/x", "logs", "state/stash.vault", "agents"):
+        (boot.data / rel).mkdir(parents=True, exist_ok=True)
+    (boot.data / "app" / "current").symlink_to(boot.data / "app" / "releases" / "abc")
+    (boot.data / "app" / "previous").symlink_to(boot.data / "app" / "releases" / "abc")
+    (boot.data / "home" / ".config" / "ai-manager").mkdir(parents=True)
+    (boot.data / "home" / ".config" / "ai-manager" / "env.sh").write_text("export X=1\n", encoding="utf-8")
+    keep = ["home/.ssh/id_ed25519", "claude/.credentials.json", "workspace/homeassistant/AGENTS.md", "options.json",
+            "tls/cert.pem", "app/ai-manager/ai-manager"]
+    for rel in keep:
+        (boot.data / rel).parent.mkdir(parents=True, exist_ok=True)
+        (boot.data / rel).write_text("x", encoding="utf-8")
+    (boot.data / "sources").mkdir()
+    full = boot.data / "agents"
+    (full / "kept").write_text("x", encoding="utf-8")
+    gone = boot.forget_old()
+    for rel in ("app/releases", "app/current", "app/previous", "tools", "servers", "logs", "state",
+                "home/.config/ai-manager/env.sh", "sources"):
+        assert rel in gone and not (boot.data / rel).exists() and not (boot.data / rel).is_symlink(), rel
+    assert (full / "kept").exists()  # a folder with something in it stays
+    for rel in keep:
+        assert (boot.data / rel).exists(), rel
+    assert boot.forget_old() == []
+
+
+# the checkout --------------------------------------------------------------------------------------------------
+
+def test_the_first_start_clones_the_bundle_and_points_origin_at_github(tmp_path, service):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service)
+    (boot.app).mkdir(parents=True)
+    assert boot.prepare_checkout() == "seeded"
+    assert head(boot.checkout) == second
+    assert git("remote", "get-url", "origin", cwd=boot.checkout) == aim_boot.SERVICE_URL
+    assert git("symbolic-ref", "--short", "HEAD", cwd=boot.checkout) == "main"
+    assert (boot.checkout / "ai-manager").is_file()
+    assert not (boot.app / ".ai-manager.new").exists()
+    assert boot.prepare_checkout() == "current"
+
+
+def test_a_checkout_behind_the_image_moves_forward(tmp_path, service):
+    repo, first, second = service
+    old = make_boot(tmp_path, service, rev=first)
+    old.app.mkdir(parents=True)
+    assert old.prepare_checkout() == "seeded" and head(old.checkout) == first
+    new = make_boot(tmp_path, service, rev=second)
+    assert new.prepare_checkout() == "fast-forwarded"
+    assert head(new.checkout) == second
+
+
+def test_a_checkout_with_unsaved_changes_is_not_moved(tmp_path, service):
+    repo, first, second = service
+    old = make_boot(tmp_path, service, rev=first)
+    old.app.mkdir(parents=True)
+    old.prepare_checkout()
+    (old.checkout / "note.txt").write_text("my change", encoding="utf-8")
+    new = make_boot(tmp_path, service, rev=second)
+    assert new.prepare_checkout() == "left"
+    assert head(new.checkout) == first
+    assert (new.checkout / "note.txt").read_text(encoding="utf-8") == "my change"
+
+
+def test_a_checkout_ahead_of_the_image_stays(tmp_path, service):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service, rev=first)
+    boot.app.mkdir(parents=True)
+    boot.prepare_checkout()
+    # the engine updated itself past the image
+    git("fetch", "-q", str(repo), "main", cwd=boot.checkout)
+    git("merge", "-q", "--ff-only", "FETCH_HEAD", cwd=boot.checkout)
+    assert boot.prepare_checkout() == "current"
+    assert head(boot.checkout) == second
+
+
+def test_a_checkout_that_needs_more_than_the_image_offers_is_saved_and_reset(tmp_path, service):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service, rev=first, contract=4)
+    boot.app.mkdir(parents=True)
+    boot.prepare_checkout()
+    git("fetch", "-q", str(repo), "main", cwd=boot.checkout)
+    git("merge", "-q", "--ff-only", "FETCH_HEAD", cwd=boot.checkout)
+    (boot.checkout / "container-contract").write_text("5\n", encoding="utf-8")
+    git("commit", "-q", "-am", "needs 5", cwd=boot.checkout)
+    needing = head(boot.checkout)
+    (boot.checkout / "scratch.txt").write_text("unsaved", encoding="utf-8")
+    assert boot.prepare_checkout() == "reset"
+    assert head(boot.checkout) == first
+    saved = [b for b in git("branch", "--list", "saved/*", "--format=%(refname:short)", cwd=boot.checkout).split("\n") if b]
+    assert len(saved) == 1 and git("rev-parse", saved[0], cwd=boot.checkout) == needing
+    assert git("stash", "list", cwd=boot.checkout)  # the unsaved file was stashed
+    assert any("reset to the image's" in line and saved[0] in line for line in boot.lines)
+    assert not (boot.checkout / "scratch.txt").exists()
+
+
+def test_a_broken_checkout_is_set_aside_and_seeded_again(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    (boot.checkout / ".git").mkdir(parents=True)
+    assert boot.prepare_checkout() == "seeded"
+    assert head(boot.checkout) == service[2]
+    assert any(p.name.startswith("ai-manager.broken-") for p in boot.app.iterdir())
+
+
+def test_a_bundle_without_main_is_a_problem_not_a_crash(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.bundle.unlink()
+    assert boot.run() == 0
+    assert any("the checkout" in p for p in boot.problems)
+
+
+# the shell's files and the certificate -------------------------------------------------------------------------
+
+def test_bashrc_gets_the_coloured_prompt_and_keeps_the_engine_line(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.home.mkdir(parents=True)
+    (boot.home / ".bashrc").write_text("# engine\nexport AIM=1\n", encoding="utf-8")
+    boot.bashrc()
+    text = (boot.home / ".bashrc").read_text(encoding="utf-8")
+    assert "color_prompt" in text and "export AIM=1" in text and text.index("color_prompt") < text.index("export AIM=1")
+    boot.bashrc()
+    assert (boot.home / ".bashrc").read_text(encoding="utf-8") == text
+    assert (boot.home / ".profile").is_file()
+
+
+def test_bashrc_is_created_from_the_skeleton(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.home.mkdir(parents=True)
+    boot.bashrc()
+    assert "color_prompt" in (boot.home / ".bashrc").read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not installed")
+def test_the_certificate_is_made_once(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.tls()
+    cert = boot.data / "tls" / "cert.pem"
+    key = boot.data / "tls" / "key.pem"
+    assert cert.stat().st_size and key.stat().st_size and (key.stat().st_mode & 0o777) == 0o600
+    before = cert.read_bytes()
+    boot.tls()
+    assert cert.read_bytes() == before
+
+
+def names_of(cert: Path) -> str:
+    text = subprocess.run(["openssl", "x509", "-in", str(cert), "-noout", "-ext", "subjectAltName"], capture_output=True,
+                          text=True, check=True).stdout
+    return text.split("\n", 1)[1]
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not installed")
+def test_the_certificate_names_the_host_its_local_name_and_its_address(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.tls("Hassio-Box", "192.0.2.7")
+    sans = names_of(boot.data / "tls" / "cert.pem")
+    for name in ("DNS:hassio-box", "DNS:hassio-box.local", "DNS:homeassistant.local", "DNS:localhost", "IP Address:192.0.2.7"):
+        assert name in sans, name
+    assert (boot.data / "tls" / "names").read_text(encoding="utf-8").split() == [
+        "DNS:hassio-box", "DNS:hassio-box.local", "DNS:homeassistant", "DNS:homeassistant.local", "DNS:localhost",
+        "IP:127.0.0.1", "IP:192.0.2.7"]
+    assert ((boot.data / "tls" / "names").stat().st_mode & 0o777) == 0o600
+
+
+def test_the_names_skip_what_is_not_a_host_name_or_an_address_and_never_repeat():
+    names = aim_boot.Boot.tls_names("homeassistant", "not an address")
+    assert names == ["DNS:homeassistant", "DNS:homeassistant.local", "DNS:localhost", "IP:127.0.0.1"]
+    assert aim_boot.Boot.tls_names("bad name;IP:1.1.1.1", "2001:db8::1") == names
+    assert aim_boot.Boot.tls_names("", "") == names
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not installed")
+def test_the_certificate_stays_while_its_names_are_the_same_and_is_made_again_when_they_change(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    cert = boot.data / "tls" / "cert.pem"
+    boot.tls("box", "192.0.2.7")
+    first = cert.read_bytes()
+    boot.tls("box", "192.0.2.7")
+    assert cert.read_bytes() == first
+    boot.tls("box", "192.0.2.9")
+    assert cert.read_bytes() != first and "IP Address:192.0.2.9" in names_of(cert)
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not installed")
+def test_a_certificate_without_a_names_file_is_made_again_and_one_stays_when_the_supervisor_says_nothing(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    cert = boot.data / "tls" / "cert.pem"
+    boot.tls()  # no Supervisor: the fixed names
+    first = cert.read_bytes()
+    boot.tls()
+    assert cert.read_bytes() == first
+    (boot.data / "tls" / "names").unlink()
+    boot.tls()  # still nothing from the Supervisor: kept whatever the names file says
+    assert cert.read_bytes() == first
+    boot.tls("box", "")  # an older image's certificate has no names file: it is replaced once the host is known
+    assert cert.read_bytes() != first
+    second = cert.read_bytes()
+    boot.tls("box", "")
+    assert cert.read_bytes() == second
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not installed")
+def test_the_boot_asks_the_supervisor_once_and_names_the_host_in_the_certificate(tmp_path, service, monkeypatch):
+    boot = make_boot(tmp_path, service)
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    asked: list[str] = []
+
+    def call(path, token):
+        asked.append(path)
+        return {"/network/info": {"interfaces": [{"primary": True, "ipv4": {"address": ["192.0.2.7/23"]}}]},
+                "/host/info": {"hostname": "box"}}.get(path, {"slug": "local_ai_manager"})
+
+    boot.supervisor = call
+    assert boot.run("tok") == 0
+    assert sorted(asked) == ["/addons/self/info", "/host/info", "/network/info"]
+    sans = names_of(boot.data / "tls" / "cert.pem")
+    assert "DNS:box.local" in sans and "IP Address:192.0.2.7" in sans
+
+
+# what the image says it fronts ---------------------------------------------------------------------------------
+
+def test_the_image_lists_what_it_fronts_and_drops_what_is_not_a_port_pair(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    assert boot.image()["fronted"] == {}
+    boot.container_file.write_text(json.dumps({"version": "0.5.0", "contract": 4, "fronted": {
+        "3400": 3402, "x": 1, "3401": 0, "3402": 65536, "3403": True, "3404": "3405", "3405": 65535}}),
+        encoding="utf-8")
+    assert boot.image()["fronted"] == {"3400": 3402, "3405": 65535}
+    for bad in ([], "3400", 3400, None):
+        boot.container_file.write_text(json.dumps({"fronted": bad}), encoding="utf-8")
+        assert boot.image()["fronted"] == {}
+
+
+def test_the_hand_over_carries_the_fronted_ports(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    fake_supervisor(boot, {}, {})
+    assert boot.handover({}, "tok")["fronted_ports"] == {}
+    boot.container_file.write_text(json.dumps({"version": "0.5.0", "contract": 4, "fronted": {"3400": 3402}}),
+                                   encoding="utf-8")
+    assert boot.handover({}, "tok")["fronted_ports"] == {"3400": 3402}
+
+
+def test_the_shipped_container_file_is_what_the_boot_reads():
+    shipped = BOOT_FILE.parents[3] / "etc" / "ai-manager" / "container.json"
+    assert aim_boot.Boot(container_file=shipped).image()["fronted"] == {"3400": 3402, "3000": 3001}
+
+
+# what `app boot` is given --------------------------------------------------------------------------------------
+
+def fake_supervisor(boot, info, network, host=None):
+    def call(path, token):
+        assert token == "tok"
+        if path == "/host/info":
+            return host or {}
+        return info if path == "/addons/self/info" else network
+
+    boot.supervisor = call
+
+
+def test_the_hand_over_carries_options_ports_address_and_the_image(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    fake_supervisor(boot, {"slug": "local_ai_manager", "network": {"8443/tcp": 8765, "3400/tcp": 3401, "8090/tcp": None}},
+                    {"interfaces": [{"primary": False, "ipv4": {"address": ["10.0.0.5/24"]}},
+                                    {"primary": True, "ipv4": {"address": ["192.0.2.7/23"]}}]},
+                    {"hostname": "homeassistant", "operating_system": "Home Assistant OS"})
+    payload = boot.handover({"github_token": "ghp_x", "home_repository": "me/home", "log_level": "debug"}, "tok")
+    assert payload == {"github_token": "ghp_x", "supervisor_token": "tok", "home_repository": "me/home",
+                       "log_level": "debug", "exposed_ports": {"8443/tcp": 8765, "3400/tcp": 3401, "8090/tcp": None},
+                       "fronted_ports": {},
+                       "host_ip": "192.0.2.7", "host_name": "homeassistant",
+                       "app": {"version": "0.5.0", "contract": 4, "slug": "local_ai_manager"}}
+
+
+def test_a_supervisor_that_does_not_answer_still_gives_a_hand_over(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+
+    def down(path, token):
+        raise OSError("down")
+
+    boot.supervisor = down
+    payload = boot.handover({}, "tok")
+    assert payload["exposed_ports"] == {} and payload["host_ip"] == "" and payload["log_level"] == "info"
+    assert payload["host_name"] == ""
+    assert payload["app"]["slug"] == "local_ai_manager"
+    assert len(boot.problems) == 3
+
+
+def test_a_host_without_a_name_hands_over_an_empty_one(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    fake_supervisor(boot, {"slug": "local_ai_manager"}, {"interfaces": []}, {"hostname": None})
+    assert boot.handover({}, "tok")["host_name"] == ""
+
+
+def test_the_whole_boot_runs_app_boot_with_the_json_on_stdin(tmp_path, service, monkeypatch):
+    boot = make_boot(tmp_path, service)
+    stdin, args = tmp_path / "stdin.json", tmp_path / "args.txt"
+    monkeypatch.setenv("AIM_TEST_STDIN", str(stdin))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(args))
+    (boot.data / "options.json").write_text(json.dumps({"github_token": "ghp_x", "home_repository": ""}), encoding="utf-8")
+    fake_supervisor(boot, {"slug": "local_ai_manager", "network": {"8443/tcp": 8765}}, {"interfaces": []})
+    assert boot.run("tok") == 0
+    assert args.read_text(encoding="utf-8").split() == ["app", "boot"]
+    sent = json.loads(stdin.read_text(encoding="utf-8"))
+    assert sent["github_token"] == "ghp_x" and sent["supervisor_token"] == "tok" and sent["exposed_ports"] == {"8443/tcp": 8765}
+    assert (boot.home / ".claude").is_symlink() and (boot.data / "tls" / "cert.pem").is_file() == bool(shutil.which("openssl"))
+    assert not boot.problems
+
+
+def test_a_failing_app_boot_does_not_fail_the_boot(tmp_path, service, monkeypatch):
+    boot = make_boot(tmp_path, service)
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    monkeypatch.setenv("AIM_TEST_EXIT", "3")
+    fake_supervisor(boot, {}, {})
+    assert boot.run("tok") == 0
+    assert any("ended with 3" in line for line in boot.lines)
+
+
+def test_the_boot_has_a_generous_guard_and_a_usage_line():
+    assert aim_boot.APP_BOOT_TIMEOUT >= 10 * 60
+    assert aim_boot.main(["--help"]) == 0
+    assert aim_boot.main(["extra"]) == 2

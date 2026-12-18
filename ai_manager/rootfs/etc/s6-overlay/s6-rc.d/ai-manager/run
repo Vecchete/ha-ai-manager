@@ -1,0 +1,15 @@
+#!/bin/bash
+# AI Manager, the engine: the page on 127.0.0.1:8766, the supervisor of the servers and services, the self-update.
+# It runs as the agent user in a clean environment: nothing of the container's, so the Supervisor token stays in
+# the boot, which put it in the engine's secret stash.
+exec 2>&1
+checkout=/data/app/ai-manager/ai-manager
+if [ ! -x "$checkout" ]; then
+    echo "[ai-manager] $checkout is missing, the boot did not seed it. Retrying in 30 seconds."
+    sleep 30
+    exit 1
+fi
+exec runuser -u agent -- env -i \
+    HOME=/data/home USER=agent LOGNAME=agent SHELL=/bin/bash LANG=C.UTF-8 \
+    PATH=/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    "$checkout" system service run

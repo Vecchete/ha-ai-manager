@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<script>
+// The mode of the bar: the choice the admin page's toggle keeps under this key (the shell and the page are served from
+// one origin), else the browser's own. Set before the first paint, and followed live when the page changes it.
+(function () {
+  var KEY = "ai-manager-theme";
+  function stored() { try { var v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : null; } catch (e) { return null; } }
+  function system() { return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+  function apply() { document.documentElement.setAttribute("data-theme", stored() || system()); }
+  apply();
+  window.addEventListener("storage", function (event) { if (event.key === KEY || event.key === null) apply(); });
+  if (window.matchMedia) {
+    var query = matchMedia("(prefers-color-scheme: dark)");
+    window.aiManagerShellQuery = query;
+    if (query.addEventListener) query.addEventListener("change", apply); else if (query.addListener) query.addListener(apply);
+  }
+})();
+</script>
+<title>AI Manager</title>
+<link rel="icon" href="admin/assets/icon.png" type="image/png">
+<link rel="stylesheet" href="shell.css">
+<script src="shell.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <nav class="tabs" role="tablist" aria-label="AI Manager">
+    <button type="button" role="tab" id="tab-terminal" aria-controls="view-terminal" aria-selected="true">Terminal</button>
+    <button type="button" role="tab" id="tab-admin" aria-controls="view-admin" aria-selected="false" tabindex="-1">Admin<span class="dot" id="admin-dot" hidden></span></button>
+  </nav>
+</header>
+<main>
+  <section id="view-terminal" role="tabpanel" aria-labelledby="tab-terminal">
+    <iframe id="terminal" title="Terminal" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+  </section>
+  <section id="view-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+    <p id="starting" class="starting" hidden>AI Manager is starting. The first start installs the agents and the servers, which takes a few minutes. This page opens as soon as AI Manager answers.</p>
+    <iframe id="admin" title="Admin"></iframe>
+  </section>
+</main>
+</body>
+</html>

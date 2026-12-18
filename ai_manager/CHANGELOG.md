@@ -1,0 +1,88 @@
+# Changelog
+
+## 0.5.0
+
+AI Manager is a self-updating application now, and the app is its container.
+
+- The application is a git checkout in `/data/app/ai-manager`, seeded from the image's bundle and updated from
+  GitHub with the app's token. A commit that needs a newer image waits until the app is updated.
+- The boot step prepares `/data`, seeds or moves the checkout, makes the certificate of the LAN port, and hands the
+  options, the published ports and the host's address to the application's own `app boot`.
+- The page runs in plain HTTP behind the app's nginx, which serves the terminal and the page in Home Assistant and
+  the page alone over HTTPS on the LAN port. Home Assistant 2026.12 or newer is required.
+- A thin image: the runtimes (Node.js, uv, ripgrep, pandoc) and the tools of the servers are installed and kept up
+  to date by the application, in `/data` or with `sudo`. The first start installs them and takes a few minutes.
+- Every server and service of the application has its port listed, off. The page's LAN port is 8443 on 8765 and
+  Yep Anywhere is 3400 on 3401.
+- What 0.4 kept in `/data` and 0.5 does not use is removed at the start. The agents' sign-ins and work stay.
+
+## 0.4.0
+
+Everything is managed from the admin page now, and the page does a lot more.
+
+- Every MCP server of the Claude add-on, 29 of them, one definition file each, so adding or removing one
+  is adding or removing a file. They run once for every agent, on the add-on's ports, and the ones that
+  need a key wait for it.
+- The MCP page is a marketplace by kind, with a key button that says where to get each key, and an
+  Apply bar. The servers you turn on or off stay that way after a restart.
+- A credential stash, encrypted in the app's data. Only the admin page writes it.
+- The agents run with full access, as harness settings say, under the user `agent` with passwordless
+  sudo, since Claude Code refuses full access as root. They update to their newest release every day.
+- The Agent page has a section for each harness with its own mark, a + to add an account, a Rotation
+  switch, and accounts with their usage, Use, Sign in, New key, Fallback, arrows to order them and
+  Forget. The Git identity and the SSH key follow, with Add to GitHub.
+- A Resources page: your GitHub token, the skill repositories every agent loads, and the workspace the
+  terminal opens in. AI Manager pulls them every hour and never over your changes.
+- The terminal is the Claude add-on's: one tmux session every tab joins, with its look and options.
+- The page moves: pages cross-fade, dialogs and the bar fade in and out, a row that goes folds, an
+  account you move glides. With reduced motion asked for, things only fade.
+- The Configuration screen keeps only the log level and the updates. The first start moves the
+  secrets, the servers you chose and the Git identity from 0.3. Configuration sources, the permission
+  mode, the commit attribution and the agents' versions are gone.
+
+## 0.3.0
+
+The app and the application are now two projects, and the page is new.
+
+- The application is [AI Manager Service](https://github.com/Vecchete/ai-manager-service), in its own
+  repository. This app is the container around it: the image, the services, the terminal and the screen in
+  Home Assistant. The service updates itself, once a day unless `app_update_hours` says otherwise.
+- The screen in Home Assistant has two tabs: **Terminal** and **Admin**. Admin is the new admin page:
+  MCP, Agent, Performance, Update and About, in white, blue and grey.
+- A logo, and an icon for the app store.
+- The admin page also answers on the app's own port, over HTTPS, without the terminal and without a
+  password. Clear the port in the app's Network section to close it.
+- Antigravity joins Claude Code and Codex. The three are the only agents.
+- Accounts and their rotation go through claude-switch, codex-switch and agy-switch.
+- The container has the rights and the tools of a full workstation: the manager role, the auth API,
+  every folder Home Assistant can map, and a network and media toolbox (tcpdump, tshark, nmap, ffmpeg,
+  ImageMagick and more).
+- New option: `app_update_hours`.
+
+## 0.2.0
+
+Two layers, like a container and the tooling that updates itself inside it.
+
+- The app image is the container layer: system packages, Node, uv, ttyd, nginx, the services,
+  and a bundled copy of the application. It changes only through Home Assistant's app updates.
+- The application layer (the manager, its page and its built-in defaults) updates itself from
+  the project's Git repository. A new release is checked before it runs: it must compile, import,
+  load its built-in layer cleanly and need no newer image. A release that can't start three times
+  in a row is rolled back.
+- New options: `app_updates` (auto, notify or off), `app_repository` and `app_ref`.
+- The Overview page shows what runs, the app image, the update settings and the last check.
+
+## 0.1.0
+
+First version.
+
+- Claude Code and Codex, installed on first start and kept in the app's data folder.
+- Configuration in layers: built in, Git sources, the app's config folder and the Configuration screen.
+  A layer with an error falls back to its last working copy.
+- MCP servers defined in YAML files. They run as services, are started by each agent, or are reached
+  remotely. Home Assistant (ha-mcp), memory and a web page reader are on by default.
+- One AGENTS.md per agent, built from every layer's instructions, with blocks that depend on the
+  servers that are on.
+- Named accounts per agent, signed in from the terminal.
+- A web page in the Home Assistant sidebar: overview, servers, agents, configuration, instructions,
+  terminal and log.

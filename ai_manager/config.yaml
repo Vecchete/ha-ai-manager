@@ -1,0 +1,123 @@
+name: AI Manager
+version: "0.5.0"
+slug: ai_manager
+description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
+url: https://github.com/Vecchete/ha-ai-manager
+# Home Assistant sends X-Forwarded-Prefix on every ingress request from 2026.12, and the page builds its
+# links from it. Older releases pass on a prefix the client sends.
+homeassistant: "2026.12.0"
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: services
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:robot-outline
+panel_title: AI Manager
+panel_admin: true
+host_network: false
+homeassistant_api: true
+hassio_api: true
+hassio_role: manager
+auth_api: true
+ports:
+  8443/tcp: 8765
+  8090/tcp: null
+  8110/tcp: null
+  8120/tcp: null
+  8140/tcp: null
+  8160/tcp: null
+  8170/tcp: null
+  8180/tcp: null
+  8190/tcp: null
+  8200/tcp: null
+  8210/tcp: null
+  8220/tcp: null
+  8230/tcp: null
+  8240/tcp: null
+  8270/tcp: null
+  8310/tcp: null
+  8320/tcp: null
+  8340/tcp: null
+  8350/tcp: null
+  8360/tcp: null
+  8370/tcp: null
+  8380/tcp: null
+  8390/tcp: null
+  8410/tcp: null
+  8898/tcp: null
+  8899/tcp: null
+  3400/tcp: 3401
+  7547/tcp: null
+  3000/tcp: null
+  7567/tcp: null
+ports_description:
+  8443/tcp: The admin page over HTTPS, without the terminal. Anyone on your network can open it. Clear the port to close it.
+  8090/tcp: "MCP server brave-search (Brave Search) on your network. Empty keeps it inside AI Manager."
+  8110/tcp: "MCP server crawl4ai (Crawl4AI) on your network. Empty keeps it inside AI Manager."
+  8120/tcp: "MCP server fetch (Fetch) on your network. Empty keeps it inside AI Manager."
+  8140/tcp: "MCP server memory (Memory graph) on your network. Empty keeps it inside AI Manager."
+  8160/tcp: "MCP server sequential-thinking (Sequential thinking) on your network. Empty keeps it inside AI Manager."
+  8170/tcp: "MCP server memory-bank (Memory Bank) on your network. Empty keeps it inside AI Manager."
+  8180/tcp: "MCP server duckduckgo (DuckDuckGo) on your network. Empty keeps it inside AI Manager."
+  8190/tcp: "MCP server kindly-web-search (Kindly Web Search) on your network. Empty keeps it inside AI Manager."
+  8200/tcp: "MCP server code-index (Code Index) on your network. Empty keeps it inside AI Manager."
+  8210/tcp: "MCP server paddleocr (PaddleOCR) on your network. Empty keeps it inside AI Manager."
+  8220/tcp: "MCP server playwright (Playwright browser) on your network. Empty keeps it inside AI Manager."
+  8230/tcp: "MCP server ripgrep (ripgrep) on your network. Empty keeps it inside AI Manager."
+  8240/tcp: "MCP server serena (Serena) on your network. Empty keeps it inside AI Manager."
+  8270/tcp: "MCP server crawlbase (Crawlbase) on your network. Empty keeps it inside AI Manager."
+  8310/tcp: "MCP server pandoc (Pandoc) on your network. Empty keeps it inside AI Manager."
+  8320/tcp: "MCP server echarts (ECharts) on your network. Empty keeps it inside AI Manager."
+  8340/tcp: "MCP server memory-plus (Memory Plus) on your network. Empty keeps it inside AI Manager."
+  8350/tcp: "MCP server tasks (Tasks) on your network. Empty keeps it inside AI Manager."
+  8360/tcp: "MCP server backup (Backup) on your network. Empty keeps it inside AI Manager."
+  8370/tcp: "MCP server basic-memory (Basic Memory) on your network. Empty keeps it inside AI Manager."
+  8380/tcp: "MCP server homeassistant (Home Assistant (ha-mcp)) on your network. Empty keeps it inside AI Manager."
+  8390/tcp: "MCP server google-maps (Google Maps) on your network. Empty keeps it inside AI Manager."
+  8410/tcp: "MCP server wireshark (Wireshark (tshark)) on your network. Empty keeps it inside AI Manager."
+  8898/tcp: "MCP server ms365 (Microsoft 365 (Outlook)) on your network. Empty keeps it inside AI Manager."
+  8899/tcp: "MCP server spotify (Spotify) on your network. Empty keeps it inside AI Manager."
+  3400/tcp: "Yep Anywhere, the agents' sessions in a browser or on a phone, on your network, without a password. 3401 while the old Claude add-on holds 3400. Empty keeps it inside AI Manager."
+  7547/tcp: "GenieACS, the TR-069 server your routers and access points report to. Empty keeps it inside AI Manager."
+  3000/tcp: "GenieACS's web interface on your network. Empty keeps it inside AI Manager."
+  7567/tcp: "GenieACS's file server, where devices download firmware. Empty keeps it inside AI Manager."
+map:
+  - type: homeassistant_config
+    read_only: false
+  - type: app_config
+    read_only: false
+  - type: all_app_configs
+    read_only: false
+  - type: share
+    read_only: false
+  - type: media
+    read_only: false
+  - type: backup
+    read_only: false
+  - type: local_apps
+    read_only: false
+  - type: ssl
+    read_only: true
+backup: hot
+backup_exclude:
+  - "home/.cache/**"
+  - "home/.npm/**"
+  - "home/.local/share/claude/versions/**"
+  - "home/.local/share/ai-manager/runtimes/**"
+  - "home/.local/share/ai-manager/npm/**"
+  - "home/.local/share/ai-manager/venvs/**"
+  - "home/.local/share/ai-manager/uv-tools/**"
+  - "home/.local/share/ai-manager/projects/**"
+  - "home/.local/share/ai-manager/logs/**"
+  - "home/.codex/packages/**"
+  - "app/ai-manager/.venv/**"
+options:
+  home_repository: ""
+  log_level: info
+schema:
+  github_token: password
+  home_repository: str?
+  log_level: list(debug|info|warning|error)
