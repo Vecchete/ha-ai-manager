@@ -75,11 +75,20 @@ RUN case "${BUILD_ARCH}" in amd64) arch=amd64 ;; aarch64) arch=arm64 ;; *) exit 
     && rm "${file}" \
     && gh --version
 
-# The copy of AI Manager the app starts with: a git bundle of its main branch, which the deploy puts in the
-# build context, so the image carries the exact commit it was built with and builds without the network. At the
-# first start the boot step clones it into /data/app/ai-manager, which then updates itself from GitHub.
-COPY service.bundle /usr/lib/ai-manager/service.bundle
-RUN git bundle list-heads /usr/lib/ai-manager/service.bundle | grep -q ' refs/heads/main$'
+# The copy of AI Manager the app starts with: a git bundle of its main branch. The deploy puts one in the build
+# context, so its image carries the exact commit it was built with. Any other build, Home Assistant's from this
+# repository or CI's, has none and makes it from GitHub. config.yaml comes along because a COPY needs one file that
+# is there, and a new version of the app then takes a new copy. At the first start the boot step clones the bundle
+# into /data/app/ai-manager, which then updates itself from GitHub.
+COPY config.yaml service.bundle* /usr/lib/ai-manager/
+RUN cd /usr/lib/ai-manager \
+    && if [ ! -f service.bundle ]; then \
+        git clone --quiet --bare --single-branch --branch main \
+            https://github.com/Vecchete/ai-manager-service.git /tmp/service \
+        && git -C /tmp/service bundle create "${PWD}/service.bundle" main \
+        && rm -rf /tmp/service; \
+    fi \
+    && git bundle list-heads service.bundle | grep -q ' refs/heads/main$'
 
 # The agent user: the agents, their terminal and the MCP servers run as it, since Claude Code refuses full
 # access as root. Its home is in the app's data, so it survives updates. The daemon stays root.

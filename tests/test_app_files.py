@@ -301,5 +301,44 @@ def test_the_image_is_thin():
     # The browser kindly-web-search drives and the tools the old Claude add-on gave the agents stay in.
     for kept in ("git", "curl", "sudo", "python3-yaml", "python3-cryptography", "openssh-client", "nginx", "tmux",
                  "chromium", "ffmpeg", "imagemagick", "exiftool", "poppler-utils",
-                 "TTYD_VERSION", "GH_VERSION", "COPY service.bundle /usr/lib/ai-manager/service.bundle"):
+                 "TTYD_VERSION", "GH_VERSION"):
         assert kept in dockerfile, kept
+
+
+def _bundle_step(tmp_path, monkeypatch, *, with_bundle):
+    """Runs the Dockerfile's step that puts AI Manager in the image, in a folder of its own, against a local repository
+    in place of GitHub. The bundle's commit, and the repository's."""
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    assert "\nCOPY config.yaml service.bundle* /usr/lib/ai-manager/\nRUN cd /usr/lib/ai-manager " in dockerfile
+    step = dockerfile.split("\nCOPY config.yaml service.bundle* /usr/lib/ai-manager/\nRUN ")[1].split("\n\n")[0]
+    image, github = tmp_path / "image", tmp_path / "github"
+    image.mkdir()
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+
+    def run(*command, cwd=tmp_path):
+        return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+    for key, value in (("user.email", "t@example.com"), ("user.name", "T"),
+                       (f"url.file://{github}.insteadOf", "https://github.com/Vecchete/ai-manager-service.git")):
+        run("git", "config", "--global", key, value)
+    run("git", "init", "-q", "-b", "main", str(github))
+    run("git", "commit", "-q", "--allow-empty", "-m", "the deploy's", cwd=github)
+    if with_bundle:
+        run("git", "bundle", "create", str(image / "service.bundle"), "main", cwd=github)
+    run("git", "commit", "-q", "--allow-empty", "-m", "newer", cwd=github)
+    step = step.replace("/usr/lib/ai-manager", str(image)).replace("/tmp/service", str(tmp_path / "service"))
+    run("bash", "-o", "pipefail", "-c", step.replace("\\\n", " "))
+    assert not (tmp_path / "service").exists()
+    return (run("git", "bundle", "list-heads", str(image / "service.bundle")).split(),
+            run("git", "log", "--format=%H", "main", cwd=github).split())
+
+
+def test_the_image_keeps_the_bundle_of_the_deploy(tmp_path, monkeypatch):
+    bundle, (_, deployed) = _bundle_step(tmp_path, monkeypatch, with_bundle=True)
+    assert bundle == [deployed, "refs/heads/main"]
+
+
+def test_an_image_built_without_a_bundle_takes_main_from_github(tmp_path, monkeypatch):
+    """Home Assistant builds the app from this repository, which holds no bundle: the build failed on it."""
+    bundle, (newest, _) = _bundle_step(tmp_path, monkeypatch, with_bundle=False)
+    assert bundle == [newest, "refs/heads/main"]

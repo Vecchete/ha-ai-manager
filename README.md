@@ -58,7 +58,7 @@ Add this repository's URL in **Settings > Apps > App store > Repositories**, the
 
 ```sh
 python3 -m pytest              # needs PyYAML and git, and fetches nothing
-docker build -t ai-manager ai_manager   # needs ai_manager/service.bundle, made by the deploy
+docker build -t ai-manager ai_manager   # takes the service from GitHub, or from ai_manager/service.bundle
 ```
 
 `AIM_SERVICE_DIR=/path/to/ai-manager-service python3 -m pytest` also checks the app against a local checkout
