@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1
+
+- The network tools answer in the terminal and to the agents. `arp-scan`, `iftop`, `ethtool`, `nft` and others said
+  "command not found", because the folders they are in were not searched.
+- `bat` and `fd` work under those names.
+- New in the toolbox: `bmon`, `iptraf-ng`, `termshark`, `masscan` and `speedtest-cli`.
+- Documents can be turned into PDF files. AI Manager downloads Typst for that itself.
+- The documentation says how to keep a program of your own: name it under `packages:` in `my-house/jobs.yaml`.
+
 ## 0.7.0
 
 - You can give the agents root access to the machine: turn **Protection mode** off on the app's page in Home Assistant

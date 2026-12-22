@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.7.0
+ARG BUILD_VERSION=0.7.1
 ARG TTYD_VERSION=1.7.7
 ARG GH_VERSION=2.107.0
 
@@ -14,6 +14,8 @@ RUN apt-get update \
         sudo procps psmisc file less nano vim tmux screen unzip zip xz-utils bzip2 locales tzdata \
         ugrep fd-find bat tree ncdu htop man-db lrzsz \
         nginx openssl python3 python3-yaml python3-venv python3-cryptography \
+    && ln -s /usr/bin/batcat /usr/local/bin/bat \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /etc/nginx/sites-enabled/default
 
@@ -25,6 +27,7 @@ RUN apt-get update \
         netcat-openbsd socat telnet snmp iperf3 ethtool bridge-utils vlan httpie lsof strace wakeonlan \
         avahi-utils adb conntrack iptables nftables fping tcptraceroute bind9-host knot-dnsutils \
         netdiscover hping3 ngrep iftop nload vnstat sslscan mosquitto-clients \
+        bmon iptraf-ng termshark masscan speedtest-cli \
         python3-scapy inetutils-telnet moreutils bubblewrap \
         sqlite3 yamllint shellcheck shfmt gettext-base patch diffutils colordiff dos2unix \
     && rm -rf /var/lib/apt/lists/*
@@ -33,7 +36,7 @@ RUN apt-get update \
 # the libraries it loads (kindly-web-search drives an installed Chromium, crawl4ai and Playwright can use it too),
 # the fonts it draws with, the libraries paddleocr loads, the libraries GenieACS's MongoDB loads (the engine downloads
 # mongod, which links libcurl, libssl and liblzma), and the media, document and share tools the old Claude
-# add-on gave the agents. The runtimes (Node.js, uv, Python, ripgrep, pandoc), the TeX packages and the other
+# add-on gave the agents. The runtimes (Node.js, uv, Python, ripgrep, pandoc), Typst for PDF files and the other
 # tools of the servers' definitions are not here: AI Manager installs and updates them itself, in /data or with
 # sudo.
 RUN apt-get update \

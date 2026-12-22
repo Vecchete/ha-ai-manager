@@ -169,8 +169,18 @@ included.
 
 The operating system underneath is closed to it, until you open it: see the next section.
 
-The image carries a toolbox for network and media work: `tcpdump`, `tshark`, `nmap`, `mtr`,
-`iperf3`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`, ImageMagick, `sqlite3`, `shellcheck` and more.
+The image carries a toolbox for network and media work: `tcpdump`, `tshark`, `termshark`, `nmap`, `masscan`,
+`arp-scan`, `mtr`, `bmon`, `iptraf-ng`, `iperf3`, `speedtest-cli`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`,
+ImageMagick, `sqlite3`, `shellcheck`, `bat`, `fd` and more. Some of them need `sudo`.
+
+You can add programs of your own. A program installed with `sudo apt-get install` alone is gone at the next start of
+the app. To keep one, name its Debian package under `packages:` in `my-house/jobs.yaml`, or ask an agent to:
+
+```yaml
+packages: [cowsay]
+```
+
+AI Manager installs the missing ones again about two minutes after every start.
 
 ## Root access: the system's shell
 

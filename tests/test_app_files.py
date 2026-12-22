@@ -28,7 +28,8 @@ def test_required_keys_and_versions():
     assert CONFIG["init"] is False
     assert "image" not in CONFIG
     changelog = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert re.search(r"^## " + re.escape(CONFIG["version"]) + r"\b", changelog, re.M)
+    # the newest entry, on top, is this version's
+    assert re.search(r"^## (\S+)$", changelog, re.M).group(1) == CONFIG["version"]
     assert build_arg("BUILD_VERSION") == CONFIG["version"]
     assert CONTAINER["version"] == CONFIG["version"]
     assert CONTAINER["contract"] == 4
@@ -166,6 +167,38 @@ def test_the_agent_user_and_its_terminal():
     for line in ('set -g default-command "/bin/bash -l"', "set -g history-limit 50000", "set -g mouse on",
                  'set -g status-style "bg=#1f2430,fg=#c8d0e0"', 'set -g status-right "%H:%M %d-%b"'):
         assert line in tmux, line
+
+
+PROFILE = APP / "rootfs" / "etc" / "profile.d" / "ai-manager.sh"
+
+
+@pytest.mark.parametrize("before, after", [
+    # what Debian's /etc/profile gives a user who is not root
+    ("/usr/local/bin:/usr/bin:/bin", "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"),
+    # root has them already, and a folder whose name only contains one is not that one
+    ("/usr/local/sbin:/usr/bin:/usr/sbin:/sbin", "/usr/local/sbin:/usr/bin:/usr/sbin:/sbin"),
+    ("/opt/sbin:/usr/sbin", "/opt/sbin:/usr/sbin:/usr/local/sbin:/sbin"),
+])
+def test_a_login_shell_finds_the_programs_of_sbin(before, after):
+    script = f'. "{PROFILE}"; . "{PROFILE}"; printf %s "$PATH"'
+    done = subprocess.run(["/bin/sh", "-euc", script], env={"PATH": before}, capture_output=True, text=True, check=True)
+    assert (done.stdout, done.stderr) == (after, "")
+
+
+def test_the_programs_of_the_toolbox_answer_to_their_usual_names():
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    base = dockerfile.split("# The base, the shell and the services\n")[1].split("\n\n")[0]
+    for package, debian, usual in (("bat", "batcat", "bat"), ("fd-find", "fdfind", "fd")):
+        assert f" {package} " in base
+        assert f"ln -s /usr/bin/{debian} /usr/local/bin/{usual} " in base
+    toolbox = dockerfile.split("# The network toolbox\n")[1].split("\n\n")[0].split()
+    assert {"bmon", "iptraf-ng", "termshark", "masscan", "speedtest-cli"} <= set(toolbox)
+
+
+def test_the_documentation_says_how_to_keep_a_program_of_ones_own():
+    docs = (APP / "DOCS.md").read_text(encoding="utf-8")
+    section = docs.split("## What the app can reach\n")[1].split("\n## ")[0]
+    assert "`packages:` in `my-house/jobs.yaml`" in section
 
 
 def test_only_ingress_reaches_the_terminal():
