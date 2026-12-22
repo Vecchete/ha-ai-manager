@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+- The Home folder is a plain folder now, made by AI Manager, with no Git. The Home folder option is gone. An older
+  Home folder moves to `/data/workspace/.previous/`, never deleted.
+- `my-house`, your one private repository, keeps what is true about your house and its passwords. The Resources
+  page makes it, saves it and shows its state, and `ai-manager house` does it in the terminal.
+- The agents know how to look after a whole house: eighteen skills for Home Assistant, the network, energy, bills,
+  heating, devices, security, voice, mail, music and maps. Ask in English or in Portuguese of Brazil.
+- A skill that nothing names any more is cleaned up.
+- The jobs of `my-house/jobs.yaml` run by themselves, and Home Assistant is told about one that fails.
+- The agents have `uv` and `uvx`.
+- Home Assistant tells you before the Spotify sign-in ends, and when Microsoft 365 is not signed in any more.
+- The Microsoft 365 server no longer writes the text of your mails into its logs, and the old logs are removed.
+- A backup is about 1.8 GB smaller: it leaves out programs that AI Manager installs again after a restore.
+
 ## 0.5.0
 
 AI Manager is a self-updating application now, and the app is its container.

@@ -8,8 +8,8 @@ instructions, keeps their accounts, and puts all of it behind a terminal and an 
 Home Assistant sidebar.
 
 Everything is set on the admin page: which servers run, their keys, the accounts, your GitHub token
-and the repositories of your own that the agents use. The app's Configuration screen keeps only the
-log level and how the application updates.
+and your own repositories. AI Manager runs as an app on Home Assistant OS, nothing else. The app's Configuration
+screen keeps only the GitHub token and the log level.
 
 ## Two projects
 
@@ -36,8 +36,9 @@ install without a new image.
   server is adding or removing a file. Each runs once for every agent.
   The ones that need a key wait for it, and the page says where to get it.
 - **A credential stash**, encrypted in the app's data, written only by the admin page.
-- **Your repositories**: a GitHub token reaches your private ones, your skill repositories are
-  loaded by every agent, and your workspace is where the terminal opens.
+- **Your house's record**: `my-house`, one private repository of yours, keeps what is true about your house and
+  its passwords, encrypted. Skills from your GitHub account are loaded by every agent.
+- **A Home folder** where the agents work and the terminal opens: a plain folder AI Manager makes.
 - **One AGENTS.md per agent**, with what each server is for. Blocks can depend on the servers that
   are on, so the text never mentions a tool the agent doesn't have.
 - **A screen in Home Assistant** with two tabs: **Terminal**, the one of the Claude add-on, and
@@ -51,8 +52,9 @@ install without a new image.
 
 ## Install
 
-Add this repository's URL in **Settings > Apps > App store > Repositories**, then install
-**AI Manager**.
+On Home Assistant OS, add `https://github.com/Vecchete/ha-ai-manager` in
+**Settings > Apps > App store > Repositories**, install **AI Manager**, start it and open it in the sidebar. Then
+add your GitHub token under **Resources**. [DOCS.md](ai_manager/DOCS.md) has the first steps.
 
 ## Development
 

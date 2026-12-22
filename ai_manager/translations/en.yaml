@@ -2,18 +2,11 @@ configuration:
   github_token:
     name: GitHub token
     description: >-
-      A personal access token of your GitHub account. AI Manager does not start without it. It clones your
-      Home folder and your skills, puts the agents' SSH key on your account, signs gh in, and the github MCP
+      A personal access token of your GitHub account. AI Manager does not start without it. It keeps your
+      house's private repository and fetches your skills, puts the agents' SSH key on your account, signs gh in, and the github MCP
       server uses it. Make a classic token at https://github.com/settings/tokens with the scopes repo,
       read:org, admin:public_key and workflow. GitHub can't renew a token through its API, so choose No
       expiration, or AI Manager warns you on its page and in Home Assistant 14 days before it ends.
-  home_repository:
-    name: Home Assistant Home folder
-    description: >-
-      The GitHub repository of your Home folder, as owner/name or its URL: the instructions, tools and notes
-      the agents work in. AI Manager clones it into /data/workspace/homeassistant, the folder the terminal
-      opens in, and keeps it up to date. When you change it, the folder is replaced by the new repository.
-      Empty: AI Manager creates the folder with its default layout.
   log_level:
     name: Log level
     description: How much the app writes to its log.

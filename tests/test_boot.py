@@ -384,8 +384,9 @@ def test_the_hand_over_carries_options_ports_address_and_the_image(tmp_path, ser
                     {"interfaces": [{"primary": False, "ipv4": {"address": ["10.0.0.5/24"]}},
                                     {"primary": True, "ipv4": {"address": ["192.0.2.7/23"]}}]},
                     {"hostname": "homeassistant", "operating_system": "Home Assistant OS"})
+    # an option an older version saved stays in options.json and is not handed over
     payload = boot.handover({"github_token": "ghp_x", "home_repository": "me/home", "log_level": "debug"}, "tok")
-    assert payload == {"github_token": "ghp_x", "supervisor_token": "tok", "home_repository": "me/home",
+    assert payload == {"github_token": "ghp_x", "supervisor_token": "tok",
                        "log_level": "debug", "exposed_ports": {"8443/tcp": 8765, "3400/tcp": 3401, "8090/tcp": None},
                        "fronted_ports": {},
                        "host_ip": "192.0.2.7", "host_name": "homeassistant",
@@ -417,7 +418,7 @@ def test_the_whole_boot_runs_app_boot_with_the_json_on_stdin(tmp_path, service, 
     stdin, args = tmp_path / "stdin.json", tmp_path / "args.txt"
     monkeypatch.setenv("AIM_TEST_STDIN", str(stdin))
     monkeypatch.setenv("AIM_TEST_ARGS", str(args))
-    (boot.data / "options.json").write_text(json.dumps({"github_token": "ghp_x", "home_repository": ""}), encoding="utf-8")
+    (boot.data / "options.json").write_text(json.dumps({"github_token": "ghp_x"}), encoding="utf-8")
     fake_supervisor(boot, {"slug": "local_ai_manager", "network": {"8443/tcp": 8765}}, {"interfaces": []})
     assert boot.run("tok") == 0
     assert args.read_text(encoding="utf-8").split() == ["app", "boot"]

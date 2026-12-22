@@ -52,8 +52,8 @@ def test_only_the_page_and_yep_anywhere_are_published():
 
 
 def test_the_options_are_the_ones_the_engine_reads():
-    assert CONFIG["options"] == {"home_repository": "", "log_level": "info"}
-    assert CONFIG["schema"] == {"github_token": "password", "home_repository": "str?",
+    assert CONFIG["options"] == {"log_level": "info"}
+    assert CONFIG["schema"] == {"github_token": "password",
                                 "log_level": "list(debug|info|warning|error)"}
 
 
@@ -90,6 +90,27 @@ def test_the_backups_leave_out_what_the_engine_reinstalls():
     # what holds the work and the sign-ins is never left out
     assert not any(entry.startswith(("home/.ssh", "claude", "workspace", "home/.claude")) for entry in excluded)
     assert "home/.local/share/ai-manager/state/**" not in excluded
+
+
+# Each entry beyond the folders above, and why a restore loses nothing by it: what installs it again, without a
+# person, at the first update after the restore (commands/update of the engine).
+INSTALLED_AGAIN = {
+    "home/.local/lib/node_modules/@openai/codex/**": "install_npm_packages finds no version of it and installs it",
+    "home/.local/lib/node_modules/yepanywhere/**": "yepanywhere_install_if_missing finds no program",
+    "home/.local/bin/agy": "install_or_update_agy finds no agy and runs its installer",
+    "home/.local/share/ai-manager/skills-venv/**": "_install_skill_python_packages makes a venv that has no python",
+    "home/.local/share/ai-manager/gopath/**": "install_lsp_servers finds no gopls there; the rest is Go's cache",
+    "home/.local/share/ai-manager/lsp/**": "install_lsp_servers finds none of its programs there",
+}
+
+
+def test_a_backup_keeps_what_a_person_put_beside_the_programs():
+    excluded = set(CONFIG["backup_exclude"])
+    assert set(INSTALLED_AGAIN) <= excluded
+    # A folder a person installs into (npm -g, pip --user, a program of their own) is never left out whole.
+    for folder in ("home/.local", "home/.local/bin", "home/.local/lib", "home/.local/lib/node_modules",
+                   "home/.local/lib/node_modules/@openai", "home/.local/share", "home/.local/share/ai-manager"):
+        assert f"{folder}/**" not in excluded and folder not in excluded
 
 
 def test_every_option_and_port_is_translated():

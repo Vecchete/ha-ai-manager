@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.5.0"
+version: "0.6.0"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
 url: https://github.com/Vecchete/ha-ai-manager
@@ -114,10 +114,16 @@ backup_exclude:
   - "home/.local/share/ai-manager/logs/**"
   - "home/.codex/packages/**"
   - "app/ai-manager/.venv/**"
+  # Programs the engine installs again at its first update after a restore, named one by one: whatever else lies
+  # beside them in the agents' home is a person's and stays in the backup.
+  - "home/.local/lib/node_modules/@openai/codex/**"
+  - "home/.local/lib/node_modules/yepanywhere/**"
+  - "home/.local/bin/agy"
+  - "home/.local/share/ai-manager/skills-venv/**"
+  - "home/.local/share/ai-manager/gopath/**"
+  - "home/.local/share/ai-manager/lsp/**"
 options:
-  home_repository: ""
   log_level: info
 schema:
   github_token: password
-  home_repository: str?
   log_level: list(debug|info|warning|error)

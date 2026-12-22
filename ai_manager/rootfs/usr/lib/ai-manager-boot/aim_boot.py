@@ -30,7 +30,7 @@ AGENT = "agent"
 SERVICE_URL = "https://github.com/Vecchete/ai-manager-service.git"
 BRANCH = "main"
 PATH = "/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-# `app boot` clones the Home folder and the skills over the network. s6 has no timeout of its own here (Home
+# `app boot` connects my-house and clones the extra skills over the network. s6 has no timeout of its own here (Home
 # Assistant's base images set S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0), so this is the only guard: far longer than a cold
 # start needs, short enough that a hung clone cannot keep the services waiting for ever.
 APP_BOOT_TIMEOUT = 15 * 60
@@ -418,7 +418,6 @@ class Boot:
         return {
             "github_token": str(options.get("github_token") or ""),
             "supervisor_token": token,
-            "home_repository": str(options.get("home_repository") or ""),
             "log_level": str(options.get("log_level") or "info"),
             "exposed_ports": exposed,
             "fronted_ports": image["fronted"],

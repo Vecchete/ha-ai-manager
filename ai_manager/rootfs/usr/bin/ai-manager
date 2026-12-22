@@ -18,7 +18,7 @@ as_agent() {
 }
 
 terminal() {
-    # The first folder that exists: the Home folder the engine clones, then its parent, then the home.
+    # The first folder that exists: the Home folder the engine makes, then its parent, then the home.
     for folder in /data/workspace/homeassistant /data/workspace "$AGENT_HOME"; do
         if [ -d "$folder" ]; then
             cd "$folder" || continue

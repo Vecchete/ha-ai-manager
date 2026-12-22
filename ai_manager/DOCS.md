@@ -7,17 +7,43 @@ It is two projects. This app is the container: the image, the services, the term
 in Home Assistant. [AI Manager Service](https://github.com/Vecchete/ai-manager-service) is the
 application that runs in it, and it updates itself.
 
-## First start
+## Install and first start
 
-1. Start the app and open **AI Manager** in the sidebar.
-2. The first start installs the three agents, their account tools and every MCP server. It takes a
-   few minutes and needs internet access. The bar at the bottom of the **Admin** tab shows each step.
-3. Open **Admin**, then **Resources**, and add your GitHub token. Then choose your skill repositories
-   and your workspace.
-4. Open **MCP**. A server that waits for a key says which one, and its key button says where to get it.
-   Type the keys, then press **Apply**.
-5. Open **Agent** and add an account to each agent with its **+**.
-6. Open **Terminal** and run `claude`, `codex` or `agy`.
+AI Manager runs on Home Assistant OS, as this app.
+
+1. In **Settings > Apps > App store > Repositories**, add `https://github.com/Vecchete/ha-ai-manager`, then
+   install **AI Manager**.
+2. Give it your GitHub token in the app's **Configuration** (see **Resources** below), start the app and open
+   **AI Manager** in the sidebar.
+3. The first start installs the three agents, their account tools and the MCP servers. It takes a few minutes and
+   needs internet access.
+4. Open **Admin**, then **Resources**, and press **Make it now** under My house. It reads your house into a private
+   repository of yours.
+5. Open **MCP**. A server that waits for a key says which one, and its key button says where to get it. Type the
+   keys, then press **Apply**.
+6. Open **Agent** and add an account to each agent with its **+**.
+7. Open **Terminal** and run `claude`, `codex` or `agy`.
+
+## The Home folder and my-house
+
+The agents work in the **Home folder**, `/data/workspace/homeassistant`, where the terminal opens. AI Manager makes
+it: a plain folder, not a Git repository.
+
+- `AGENTS.md` tells the agents how to work there. A later version brings it up to date while you did not change it.
+- `scratchpad/` is for scripts and outputs of one job. Nothing there is saved anywhere else.
+- `my-house/` is your one private repository, `my-house`, on your GitHub account. All three agents read it as a
+  skill: your rooms and devices, your decisions, and your passwords, each encrypted. The key stays on this computer
+  and Home Assistant's backups of the app hold it. Keep a backup: without the key the passwords cannot be read. The
+  other facts stay readable in the private repository.
+
+A new install with the same token finds your `my-house` again. AI Manager saves it every hour.
+
+`my-house/jobs.yaml` holds your own scripts that run by themselves, such as a weekly check of the house. AI Manager
+starts each when it is due and tells Home Assistant about one that fails. The Resources page counts them.
+
+A Home folder made by an older version, or one that was a Git checkout, is moved once to
+`/data/workspace/.previous/`. It is never deleted, nothing is copied out of it, and a Home Assistant notice says
+where it is.
 
 ## The screen
 
@@ -29,25 +55,25 @@ The app's screen in Home Assistant has two tabs.
 - **Admin**: the admin page, with these pages in its sidebar:
   - **MCP**: the servers in use, by kind. The bag icon opens the marketplace with the rest.
   - **Agent**: Claude Code, Codex and Antigravity with their accounts, then the Git identity and the SSH key.
-  - **Resources**: your GitHub token, your skill repositories and your workspace.
+  - **Resources**: My house, your GitHub token and the skills from GitHub.
   - **Performance**: the load, the memory and the storage, by what each process belongs to.
-  - **Update**: AI Manager Service, the agents and the app, with what runs and when they update.
-  - **About**: the configuration, its problems, the AGENTS.md of each agent, and the log.
+  - **Backup and Restore**: your keys, sign-ins and memories in one sealed file.
+  - **Update**: what runs, **Update now**, and how often it updates.
+  - **About**: the versions of the app and of the application, and when it last updated.
 
 A server you turn on or off waits for **Apply**, so you can still change your mind. What can't be
 undone, such as forgetting an account, asks first.
 
-## The admin port
+## The ports
 
-The admin page also answers on the app's own port, without the tabs and without the terminal. The
-port is 8765 by default, and you can change it in the app's **Network** section.
+The admin page also answers on the app's own port, without the tabs and without the terminal. The port is 8765 by
+default. Open `https://<your Home Assistant>:8765/` from another machine. The app makes its own certificate, so the
+browser asks once whether to trust it. The page asks for no password: anyone on your network can open it and change
+what it changes.
 
-Open `https://<your Home Assistant>:8765/` from another machine. The app makes its own certificate,
-so the browser asks once whether to trust it. The page asks for no password: anyone on your network
-can open it and change what it changes, like the other services of your home. To close it, clear the
-port in the **Network** section.
-
-The terminal is only on the Home Assistant screen, which only Home Assistant administrators can open.
+Port 3401 serves Yep Anywhere, the agents' sessions in a browser or on a phone, over HTTPS and without a password.
+To close a port, clear it in the app's **Network** section. Every other port of that section (the MCP servers, and
+GenieACS for routers) is off until you set it.
 
 ## MCP servers
 
@@ -71,8 +97,8 @@ app's data. Only the admin page writes it. The page never shows a saved key agai
 
 ## Agents and accounts
 
-AI Manager installs the newest Claude Code, Codex and Antigravity, and updates them every day.
-**Update them now** on the Update page does it at once.
+AI Manager installs the newest Claude Code, Codex and Antigravity, and updates them with itself.
+**Update now** on the Update page does it at once.
 
 They run with full access, as their harness settings say: Claude Code in bypass permissions mode,
 Codex with no approvals and no sandbox of its own, Antigravity with every tool allowed. They run as
@@ -94,76 +120,32 @@ Each agent can have several accounts, kept and rotated by
   **Fallback** lets a Claude long-lived token stand in for the claude.ai account of the same
   subscription.
 - Every 5 minutes the app runs each tool's rotation check, and every 4 hours it refreshes the sign-ins.
-- In the terminal, `ai-manager login claude` (or `codex`, or `agy`) signs an account in with the
-  tool's own sign-in.
 
 Below the agents, **Git identity** sets the name and email of every commit the agents make, and
 **SSH key** makes the key they use for Git over SSH. **Add to GitHub** puts it on your account.
 
 ## Resources
 
-Your own repositories, which AI Manager keeps checked out for the agents.
+- **My house**: whether it exists, is private and is saved, when GitHub last got it, how many passwords it keeps,
+  when the house was last read, and what is wrong. **Make it now** makes it, or connects the one your account has.
+  **Save now** saves it, and **Read the house again** reads Home Assistant into it. In the terminal it is
+  `ai-manager house status`.
+- **GitHub token**: kept in the app's credential stash. AI Manager keeps your `my-house` and your skills with it,
+  git pushes with it from the terminal, and the github server uses it. Make a classic token at
+  https://github.com/settings/tokens/new with the `repo` scope, and `admin:public_key` if AI Manager may add its SSH
+  key to your account. A fine-grained token works too: give it all repositories, with Administration and Contents set
+  to read and write, and Git SSH keys for the SSH key.
+- **Skills from GitHub**: each repository you add is checked out in `/data/claude/skills/<name>` and read by the
+  three agents as a skill. A repository named like `lights-skill` gives the skill `lights`. Its top folder needs a
+  `SKILL.md`. When you remove one, a checkout with work of its own moves to `/data/workspace/.previous/skills/`.
 
-- **GitHub**: a token, kept in the stash. AI Manager lists and clones your repositories with it, git
-  pushes with it from the terminal, and the github server uses it. Make a classic token at
-  https://github.com/settings/tokens/new with the `repo` scope, and `write:public_key` if AI Manager
-  may add its SSH key to your account. A fine-grained token works too.
-- **Skills**: every repository you choose is checked out in `/data/skills/<name>` and loaded by the
-  three agents as a skill. A repository named like `homeassistant-skill` gives the skill
-  `homeassistant`. Its top folder needs a `SKILL.md`.
-- **Workspace**: one repository, checked out in `/data/workspace/<name>`. The terminal opens there.
-  Without one it opens in `/homeassistant`.
-
-AI Manager pulls every hour, and when you press the pull button. It only ever moves a checkout
-forward: one with changes or commits of its own is left as it is, and the page says so. Pushing is
-the agents' work, or yours.
-
-## The config folder
-
-Home Assistant shows the app's own folder as `addon_configs/<slug>_ai_manager`, and the app sees it as
-`/config`. Files there add to what AI Manager ships, or replace it:
-
-```
-mcp-servers/<name>.jsonc   an MCP server definition, or one that replaces the built-in one of that name
-harness/claude.jsonc       settings added to the ones AI Manager writes for Claude Code
-harness/codex.jsonc        the same for Codex
-harness/agy.jsonc          the same for Antigravity
-instructions/*.md          text added to every agent's AGENTS.md, in file name order
-skills/<name>/SKILL.md     skills copied to every agent
-```
-
-The files are JSON with comments and trailing commas allowed. A definition follows the structure of
-[docs/definitions.md](https://github.com/Vecchete/ai-manager-service/blob/main/docs/definitions.md),
-and `mcp-servers.example.jsonc` shows one. Harness settings are merged key by key
-with the built-in ones, so this lowers Claude Code's effort and keeps everything else:
-
-```jsonc
-// harness/claude.jsonc
-{ "settings.json": { "effortLevel": "high" } }
-```
-
-A file with an error is not used as it is: AI Manager falls back to the last copy of the folder that
-applied cleanly, and the About page names the file and the place. Changes apply when you press
-**Apply again** on the About page, or at the next start.
+AI Manager saves and fetches every hour. It never pulls over your changes: a skill with changes or commits of its
+own is left as it is, and the page says so.
 
 ## Instructions
 
-Each agent reads an AGENTS.md built from the instructions, with a list of the servers that are on and
-what each one is for. A part can keep lines only for some setups:
-
-```markdown
-<!-- ai-manager: when server homeassistant -->
-Use the homeassistant server before you edit YAML by hand.
-<!-- ai-manager: end -->
-
-<!-- ai-manager: when not agent codex -->
-Codex doesn't read this.
-<!-- ai-manager: end -->
-
-<!-- ai-manager: servers -->
-```
-
-The `servers` marker is where the list of servers goes. Without it the list goes at the end.
+Each agent reads an AGENTS.md that AI Manager builds from its rules for the servers that are on. Your own
+instructions go in the Home folder's `AGENTS.md`, and facts about your house in `my-house`.
 
 ## What the app can reach
 
@@ -176,7 +158,7 @@ The app has the rights of a full workstation inside Home Assistant, so its agent
 - Home Assistant's API, and the Supervisor's API with the manager role: it can install, start, stop
   and update apps. The servers that need it get the app's token. The terminal doesn't, so an agent
   can't send it anywhere by mistake.
-- One port on your network, the admin port, open to anyone on it.
+- The admin port and Yep Anywhere's port on your network, open to anyone on it.
 
 With full access an agent changes anything in that list without asking, other apps and your backups
 included.
@@ -199,32 +181,35 @@ A commit that needs a newer app waits until the app itself is updated, and the U
 app update brings a commit the checkout does not have, and the checkout has no unsaved changes, it moves
 forward to it.
 
-The only options of the app's Configuration screen are the GitHub token, the Home folder and the log level.
+The only options of the app's Configuration screen are the GitHub token and the log level.
 Everything else is on the admin page.
 
-## Moving from 0.4
+## Moving from an older version
 
-The first start of 0.5 removes what 0.4 kept in the app's data and the new application does not use: its
-releases, tools, servers, logs and state. Your sign-ins, your skills and your workspace stay. The Claude
-Code folder moves to `/data/claude`, which `~/.claude` links to.
+The first start of 0.5 removes what 0.4 kept in the app's data and the new application does not use. Your sign-ins
+stay. The Claude Code folder moves to `/data/claude`, which `~/.claude` links to.
+
+From 0.6 the Home folder is a plain folder and the Home folder option is gone. Your old Home folder moves to
+`/data/workspace/.previous/`. Skills that its `ai-manager.yaml` named are removed; a checkout with work of its own
+moves to `/data/workspace/.previous/skills/`. AI Manager brings its own skills, and your facts go in `my-house`.
 
 ## Backups
 
 Home Assistant's backups include the app's data: the credential stash, the accounts and sign-ins, the
-agents' settings, the servers' data, your skill and workspace checkouts, and the last working copy of
-the config folder. Installed programs, caches and logs are left out, because the app installs them
-again.
+agents' settings, the servers' data, the Home folder with `my-house` and its key, and your skill checkouts.
+Installed programs, caches and logs are left out, because the app installs them again. A program you put into the
+agents' home yourself is kept. The first start after a restore installs what was left out and takes some minutes,
+as the very first start did.
 
 ## Problems
 
-- **A server stays on Starting**: its install hasn't finished, or failed. Its **i** shows the message,
-  and the log on the About page says why.
+- **A server stays on Starting**: its install hasn't finished, or failed. Its **i** shows the message
+  and its log.
 - **A server waits for a key**: its key button says which key and where to get it.
-- **The config folder shows "An earlier copy"**: a file there has an error. The About page names the
-  file and the place.
+- **My house needs a look**: the Resources page says what is wrong. An agent can fix it with you.
 - **An agent says it can't find a server**: start a new agent session. Agents read their servers
   when they start.
-- **A repository shows "Not pulled"**: its checkout has changes or commits of its own. Commit and push
+- **A skill shows "Not pulled"**: its checkout has changes or commits of its own. Commit and push
   them from the terminal, and the next pull moves it forward.
 - **The admin port doesn't answer**: check that the port is set in the app's **Network** section and
   that nothing else on the machine uses it.
