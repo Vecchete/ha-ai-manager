@@ -7,6 +7,8 @@ configuration:
       server uses it. Make a classic token at https://github.com/settings/tokens with the scopes repo,
       read:org, admin:public_key and workflow. GitHub can't renew a token through its API, so choose No
       expiration, or AI Manager warns you on its page and in Home Assistant 14 days before it ends.
+      Once the app has started, the token is in AI Manager's own store and this field only says so. Type
+      a new token to replace it.
   log_level:
     name: Log level
     description: How much the app writes to its log.

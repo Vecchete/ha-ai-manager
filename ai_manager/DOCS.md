@@ -133,11 +133,12 @@ Below the agents, **Git identity** sets the name and email of every commit the a
   when the house was last read, and what is wrong. **Make it now** makes it, or connects the one your account has.
   **Save now** saves it, and **Read the house again** reads Home Assistant into it. In the terminal it is
   `ai-manager house status`.
-- **GitHub token**: kept in the app's credential stash. AI Manager keeps your `my-house` and your skills with it,
-  git pushes with it from the terminal, and the github server uses it. Make a classic token at
-  https://github.com/settings/tokens/new with the `repo` scope, and `admin:public_key` if AI Manager may add its SSH
-  key to your account. A fine-grained token works too: give it all repositories, with Administration and Contents set
-  to read and write, and Git SSH keys for the SSH key.
+- **GitHub token**: kept in the app's credential stash. Once the app has started, the field in **Configuration** only
+  says that it is stored, so nothing that looks at the app can read it. Change it here or there. AI Manager keeps your
+  `my-house` and your skills with it, git pushes with it from the terminal, and the github server uses it. Make a
+  classic token at https://github.com/settings/tokens/new with the `repo` scope, and `admin:public_key` if AI Manager
+  may add its SSH key to your account. A fine-grained token works too: give it all repositories, with Administration
+  and Contents set to read and write, and Git SSH keys for the SSH key.
 - **Skills from GitHub**: each repository you add is checked out in `/data/claude/skills/<name>` and read by the
   three agents as a skill. A repository named like `lights-skill` gives the skill `lights`. Its top folder needs a
   `SKILL.md`. When you remove one, a checkout with work of its own moves to `/data/workspace/.previous/skills/`.
