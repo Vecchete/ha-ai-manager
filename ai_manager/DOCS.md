@@ -173,14 +173,16 @@ The image carries a toolbox for network and media work: `tcpdump`, `tshark`, `te
 `arp-scan`, `mtr`, `bmon`, `iptraf-ng`, `iperf3`, `speedtest-cli`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`,
 ImageMagick, `sqlite3`, `shellcheck`, `bat`, `fd` and more. Some of them need `sudo`.
 
-You can add programs of your own. A program installed with `sudo apt-get install` alone is gone at the next start of
-the app. To keep one, name its Debian package under `packages:` in `my-house/jobs.yaml`, or ask an agent to:
+You can add programs of your own, in the terminal or by asking an agent. They stay:
 
-```yaml
-packages: [cowsay]
-```
+- `sudo apt-get install` for a Debian package. Home Assistant makes the app's container anew at every start, so
+  AI Manager installs it again shortly after. `sudo apt-get remove` ends that, `ai-manager app programs` lists
+  what is kept, and Home Assistant tells you about one that did not come back.
+- `npm install -g`, `uv tool install` and `go install` for a program from npm, PyPI or Go. It is in `~/.local/bin`
+  and lasts like your other files.
 
-AI Manager installs the missing ones again about two minutes after every start.
+This needs AI Manager of 23 December 2026 or newer. It updates itself, and keeps the Debian packages you install
+from the next start of the app after that update.
 
 ## Root access: the system's shell
 
