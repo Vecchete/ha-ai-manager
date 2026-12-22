@@ -195,10 +195,12 @@ def test_the_programs_of_the_toolbox_answer_to_their_usual_names():
     assert {"bmon", "iptraf-ng", "termshark", "masscan", "speedtest-cli"} <= set(toolbox)
 
 
-def test_the_documentation_says_how_to_keep_a_program_of_ones_own():
+def test_the_documentation_says_how_to_install_a_program_of_ones_own():
     docs = (APP / "DOCS.md").read_text(encoding="utf-8")
     section = docs.split("## What the app can reach\n")[1].split("\n## ")[0]
-    assert "`packages:` in `my-house/jobs.yaml`" in section
+    for command in ("sudo apt-get install", "sudo apt-get remove", "npm install -g", "uv tool install", "go install",
+                    "ai-manager app programs"):
+        assert f"`{command}`" in section, command
 
 
 def test_only_ingress_reaches_the_terminal():
