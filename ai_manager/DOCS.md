@@ -24,6 +24,9 @@ AI Manager runs on Home Assistant OS, as this app.
 6. Open **Agent** and add an account to each agent with its **+**.
 7. Open **Terminal** and run `claude`, `codex` or `agy`.
 
+The agents can look after your house now, but not the operating system under it. If you want that too, see **Root
+access** below.
+
 ## The Home folder and my-house
 
 The agents work in the **Home folder**, `/data/workspace/homeassistant`, where the terminal opens. AI Manager makes
@@ -152,8 +155,8 @@ instructions go in the Home folder's `AGENTS.md`, and facts about your house in 
 The app has the rights of a full workstation inside Home Assistant, so its agents have them too:
 
 - Your Home Assistant configuration at `/homeassistant`, read and write.
-- Its own folder at `/config`, and the folders of every app at `/addon_configs`.
-- `/share`, `/media`, `/backup` and the local apps folder at `/addons`, read and write.
+- Its own folder at `/config`, and the folders of every app at `/app_configs`.
+- `/share`, `/media`, `/backup` and the local apps folder at `/local_apps`, read and write.
 - `/ssl`, read only.
 - Home Assistant's API, and the Supervisor's API with the manager role: it can install, start, stop
   and update apps. The servers that need it get the app's token. The terminal doesn't, so an agent
@@ -163,8 +166,50 @@ The app has the rights of a full workstation inside Home Assistant, so its agent
 With full access an agent changes anything in that list without asking, other apps and your backups
 included.
 
+The operating system underneath is closed to it, until you open it: see the next section.
+
 The image carries a toolbox for network and media work: `tcpdump`, `tshark`, `nmap`, `mtr`,
 `iperf3`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`, ImageMagick, `sqlite3`, `shellcheck` and more.
+
+## Root access: the system's shell
+
+In the app's own container the agents can be root, with `sudo`. The operating system under it is closed to them:
+Docker, the system's services, the kernel's settings and the system files. Most jobs don't need those, because
+settings, disks, the network, logs, updates and backups go through Home Assistant. Some do: seeing and clearing what
+Docker keeps, restarting a service of the system, adding a kernel module or a udev rule, or reading temperatures.
+
+To let the agents in:
+
+1. In Home Assistant, open **Settings > Apps > AI Manager**. The switch is on the **Info** tab, under **Controls**.
+2. Turn **Protection mode** off.
+3. Press **Restart** in the same place. This ends the sessions that run in the app.
+
+To check, ask an agent whether it can reach the system's shell, or run this in the terminal:
+
+```sh
+python3 ~/.claude/skills/home-assistant-os/scripts/host_shell.py status
+```
+
+To take it back, turn **Protection mode** on and restart the app. Nothing stays behind on the system. An update of the
+app leaves the switch as you set it.
+
+Before you turn it off, know this:
+
+- **It is root on the machine that runs your house.** An agent can then read every file on it, stop Home Assistant or
+  erase the disk. Their instructions tell the agents to ask you before they change something there. That is an
+  instruction, not a lock. Keep a backup somewhere else.
+- **Whoever can talk to your agents has it too.** The terminal needs a login to Home Assistant. Yep Anywhere's port
+  does not: anyone on your network can use it. Clear that port in the app's **Network** section if you don't want that.
+- **Only a person can turn the switch.** Home Assistant refuses an app that tries to turn its own.
+- **Home Assistant warns about it.** While the switch is off, the app's page says "Protection mode disabled!". The
+  app's security rating is 1, the lowest, even while the switch is on, because the app is able to ask for this.
+
+How it works: with Protection mode off, Home Assistant gives the app access to Docker. For each command, AI Manager
+starts a small container of its own image that steps into the system, runs the command and is gone again. It makes no
+key and no password.
+
+A key is the other way in. It also works from your own computer, and with the switch left on. Ask an agent how to
+reach the operating system by SSH.
 
 ## Updates
 
@@ -213,3 +258,5 @@ as the very first start did.
   them from the terminal, and the next pull moves it forward.
 - **The admin port doesn't answer**: check that the port is set in the app's **Network** section and
   that nothing else on the machine uses it.
+- **An agent says the system's shell is closed**: Protection mode is on, or the app was not restarted after you turned
+  it off. See **Root access**.

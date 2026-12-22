@@ -45,6 +45,8 @@ install without a new image.
   **Admin** with MCP, Agent, Resources, Performance, Update and About.
 - **The admin page on its own port**, over HTTPS and without the terminal, for the other machines of
   your home.
+- **Root access when you allow it**: Home Assistant's own switch, **Protection mode**, opens the operating system's
+  shell to the agents. It is closed until you turn that switch off.
 - **A workstation's toolbox** in the image: network capture and scanning, DNS, SNMP and MQTT. The
   runtimes and the tools of the servers are installed and kept up to date by AI Manager itself.
 

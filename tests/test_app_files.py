@@ -44,6 +44,29 @@ def test_the_rights_of_the_container():
                     "media": False, "backup": False, "local_apps": False, "ssl": True}
 
 
+def test_the_system_is_closed_until_a_person_opens_it():
+    """docker_api makes Home Assistant show the Protection mode switch, and gives nothing while that is on."""
+    assert CONFIG["docker_api"] is True
+    # Rights that Protection mode does not hold back, or that the shell does not need. host_pid would stop S6.
+    for right in ("privileged", "kernel_modules", "host_dbus", "host_uts", "full_access", "host_pid"):
+        assert right not in CONFIG, right
+    docs = (APP / "DOCS.md").read_text(encoding="utf-8")
+    section = docs.split("## Root access: the system's shell\n")[1].split("\n## ")[0]
+    # The way in, the way back and the screens' own words
+    for words in ("**Settings > Apps > AI Manager**", "Turn **Protection mode** off", "turn **Protection mode** on",
+                  "\"Protection mode disabled!\"", "skills/home-assistant-os/scripts/host_shell.py status"):
+        assert words in section, words
+
+
+def test_the_documentation_names_the_folders_as_they_are_mounted():
+    """Where the Supervisor mounts each kind of folder (its reference of config.yaml, 2026.12)."""
+    mounted = {"homeassistant_config": "/homeassistant", "app_config": "/config", "all_app_configs": "/app_configs",
+               "share": "/share", "media": "/media", "backup": "/backup", "local_apps": "/local_apps", "ssl": "/ssl"}
+    docs = (APP / "DOCS.md").read_text(encoding="utf-8")
+    for entry in CONFIG["map"]:
+        assert f"`{mounted[entry['type']]}`" in docs, entry["type"]
+
+
 def test_only_the_page_and_yep_anywhere_are_published():
     ports = CONFIG["ports"]
     assert ports["8443/tcp"] == 8765 and ports["3400/tcp"] == 3401

@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.6.0"
+version: "0.7.0"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
 url: https://github.com/Vecchete/ha-ai-manager
@@ -22,6 +22,10 @@ homeassistant_api: true
 hassio_api: true
 hassio_role: manager
 auth_api: true
+# Docker's socket, the way to the system's own shell. The Supervisor hands it over only while a person has turned
+# Protection mode off on the app's page. It is on by default, and an app cannot turn its own. This key is what makes
+# Home Assistant show the switch, and it sets the security rating to 1. DOCS.md, "Root access", explains it.
+docker_api: true
 ports:
   8443/tcp: 8765
   8090/tcp: null

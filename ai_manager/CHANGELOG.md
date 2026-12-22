@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+- You can give the agents root access to the machine: turn **Protection mode** off on the app's page in Home Assistant
+  and restart the app. Until you do, nothing changes. **Root access** in the documentation says what it means and how to
+  take it back.
+- Home Assistant now shows the app's security rating as 1, also while Protection mode is on, because the app is able to
+  ask for this access.
+- An option that a later version of the app does not have any more is taken out of its saved configuration at the next
+  start. Home Assistant wrote a warning about it into its log again and again.
+- The documentation names the folders of other apps and of local apps as they are: `/app_configs` and `/local_apps`.
+
 ## 0.6.0
 
 - The Home folder is a plain folder now, made by AI Manager, with no Git. The Home folder option is gone. An older

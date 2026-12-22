@@ -6,6 +6,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -391,6 +393,62 @@ def test_the_hand_over_carries_options_ports_address_and_the_image(tmp_path, ser
                        "fronted_ports": {},
                        "host_ip": "192.0.2.7", "host_name": "homeassistant",
                        "app": {"version": "0.5.0", "contract": 4, "slug": "local_ai_manager"}}
+
+
+@pytest.fixture
+def a_supervisor():
+    """A Supervisor that keeps what it is asked: (method, path, body)."""
+    asked = []
+
+    class Answer(BaseHTTPRequestHandler):
+        def answer(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            asked.append((self.command, self.path, json.loads(body) if body else None))
+            text = b'{"result": "ok", "data": {"slug": "x"}}'
+            self.send_response(200 if self.headers["Authorization"] == "Bearer tok" else 401)
+            self.send_header("Content-Length", str(len(text)))
+            self.end_headers()
+            self.wfile.write(text)
+
+        do_GET = do_POST = answer
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", asked
+    server.shutdown()
+    server.server_close()
+
+
+SCHEMA = [{"name": "github_token", "required": True, "type": "string"}, {"name": "log_level", "type": "select"}]
+
+
+def test_a_saved_option_that_is_gone_from_the_app_goes_and_the_others_stay_as_they_are(tmp_path, a_supervisor):
+    url, asked = a_supervisor
+    said = []
+    boot = aim_boot.Boot(data=tmp_path, supervisor_url=url, log=said.append)
+    (tmp_path / "options.json").write_text(json.dumps({"github_token": "ghp_x", "log_level": "debug"}), encoding="utf-8")
+    saved = {"github_token": "!secret github", "home_repository": "me/home", "log_level": "debug"}
+    assert boot.forget_old_options({"options": saved, "schema": SCHEMA}, "tok") == ["home_repository"]
+    assert asked == [("POST", "/addons/self/options", {"options": {"github_token": "!secret github", "log_level": "debug"}})]
+    # the log names the option, never what an option holds
+    assert said and "home_repository" in said[0] and "me/home" not in said[0] and "!secret" not in said[0]
+    # a read stays a read
+    assert boot.supervisor("/addons/self/info", "tok") == {"slug": "x"} and asked[-1] == ("GET", "/addons/self/info", None)
+
+
+@pytest.mark.parametrize("info", [
+    {"options": {"github_token": "a", "log_level": "info"}, "schema": SCHEMA}, {"options": {"x": 1}}, {},
+    {"options": {"x": 1}, "schema": []}, {"options": {"x": 1}, "schema": None}, {"options": None, "schema": SCHEMA},
+    # a token that the Supervisor hides must not be saved over the real one
+    {"options": {"github_token": "**********", "home_repository": "me/home", "log_level": "info"}, "schema": SCHEMA}])
+def test_options_are_left_alone_without_an_old_one_a_schema_or_the_real_values(tmp_path, info):
+    boot = aim_boot.Boot(data=tmp_path)
+    (tmp_path / "options.json").write_text(json.dumps({"github_token": "a", "log_level": "info"}), encoding="utf-8")
+    boot.supervisor = lambda *_args: pytest.fail("nothing to change")
+    assert boot.forget_old_options(info, "tok") == []
 
 
 def test_a_supervisor_that_does_not_answer_still_gives_a_hand_over(tmp_path, service):

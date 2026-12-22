@@ -375,8 +375,11 @@ class Boot:
 
     # what the Supervisor says --------------------------------------------------------------------------------
 
-    def supervisor(self, path: str, token: str) -> dict[str, Any]:
-        request = urllib.request.Request(self.supervisor_url + path, headers={"Authorization": f"Bearer {token}"})
+    def supervisor(self, path: str, token: str, post: dict[str, Any] | None = None) -> dict[str, Any]:
+        """The data of the Supervisor's answer. It reads, or with *post* sends that."""
+        request = urllib.request.Request(
+            self.supervisor_url + path, data=None if post is None else json.dumps(post).encode("utf-8"),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=15) as answer:
             body = json.loads(answer.read() or b"{}")
         data = body.get("data") if isinstance(body, dict) else None
@@ -400,6 +403,25 @@ class Boot:
                 break
         host = self.step("the host's name", lambda: self.supervisor("/host/info", token)) or {}
         return info, address, str(host.get("hostname") or "").strip()
+
+    def forget_old_options(self, info: dict[str, Any], token: str) -> list[str]:
+        """Take saved options that this version does not have any more out of the app's configuration. The Supervisor
+        keeps them, and writes a warning into its log each time somebody looks at the app."""
+        saved, schema = info.get("options"), info.get("schema")
+        if not isinstance(saved, dict) or not isinstance(schema, list) or not schema:
+            return []
+        known = {entry.get("name") for entry in schema if isinstance(entry, dict)}
+        old = sorted(set(saved) - known)
+        if not old:
+            return []
+        # The call replaces every option, the GitHub token too. So it is made only with values that are the real ones: as
+        # in options.json, or a reference to Home Assistant's secrets.yaml, which options.json holds resolved.
+        stay, real = {k: v for k, v in saved.items() if k in known}, self.options()
+        if any(v != real.get(k) and not str(v).startswith("!secret ") for k, v in stay.items()):
+            return []
+        self.supervisor("/addons/self/options", token, {"options": stay})
+        self.log("took out options that this version does not have: " + ", ".join(old))
+        return old
 
     def options(self) -> dict[str, Any]:
         try:
@@ -450,6 +472,7 @@ class Boot:
         self.step("the old files", self.forget_old)
         self.step("the checkout", self.prepare_checkout)
         supervisor = self.step("the Supervisor", lambda: self.app_info(token)) or ({}, "", "")
+        self.step("the old options", lambda: self.forget_old_options(supervisor[0], token))
         self.step("the certificate", lambda: self.tls(supervisor[2], supervisor[1]))
         self.step("the shell's files", self.bashrc)
         payload = self.step("the hand-over", lambda: self.handover(self.options(), token, supervisor))
