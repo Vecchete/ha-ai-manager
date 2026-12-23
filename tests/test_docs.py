@@ -28,7 +28,7 @@ def test_the_documentation_answers_in_this_order():
     titles = re.findall(r"^## (.+)$", DOCS, re.M)
     wanted = ["What you need", "What it costs", "What it may do in your house", "What leaves your house", "Install",
               "The GitHub token", "The first hour", "my-house", "Agents and accounts", "Tools of the agents",
-              "Automations that ask an agent", "The ports", "Updates", "Backup and restore",
+              "Automations that ask an agent", "The ports", "Updates", "Backup and Restore",
               "Root access: the system's shell", "Stopping and removing", "Problems"]
     assert [title for title in titles if title in wanted] == wanted
     # What it is and five things to ask come before anything else.
@@ -111,8 +111,8 @@ def test_removing_says_what_stays_and_what_goes_with_the_app():
 
 
 def test_the_backup_page_is_explained():
-    for words in ("Backup and restore", "recovery code", "Unattended backups", "Download a copy"):
-        assert words in section("Backup and restore"), words
+    for words in ("Backup and Restore", "recovery code", "Unattended backups", "Download a copy"):
+        assert words in section("Backup and Restore"), words
 
 
 @pytest.mark.parametrize("name", PAGES)

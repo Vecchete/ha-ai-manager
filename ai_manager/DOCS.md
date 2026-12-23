@@ -126,8 +126,9 @@ The app's screen has two tabs:
 - **Terminal**: where you talk to the agents. Closing the page does not end a running session. It keeps 50000 lines,
   takes the mouse, and sends and receives files with `sz` and `rz`.
 - **Admin**: the settings. **MCP** holds the tools of the agents. **Agent** holds the accounts. **Resources** holds
-  `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and restore**, **Update**
-  and **About**. **Automations** and **GenieACS** have pages of their own.
+  `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and Restore**, **Update**
+  and **About**. **Automations** and **GenieACS** have pages of their own. **Yep Anywhere**, at the foot of the
+  sidebar, opens your agents' sessions in a new browser tab.
 
 ## my-house
 
@@ -167,7 +168,9 @@ Each agent can have several accounts.
 
 - **+** adds an account.
 - **Rotation** moves to the next account with room when the one in use runs out. The arrows change the order.
-- **Use** makes an account the one new sessions run on.
+- **Use** makes an account the one new sessions run on, and turns rotation off, so your choice stays.
+- The button with a model's name sets the model that the sessions you open on that account start with. Claude Code and
+  Codex accounts have it.
 - **Sign in** signs an account in again, **New key** replaces a key, and **Fallback** lets a Claude long-lived token
   stand in for the claude.ai account of the same subscription.
 
@@ -251,7 +254,8 @@ an install, and neither asks for a password.** Anyone on your network can use th
   change what your agents do. The app makes its own certificate, so the browser asks once whether to trust it. The
   terminal is never on this port.
 - **Yep Anywhere**, on port 3401: your agents' sessions in a browser or on a phone. Somebody there can use your agents,
-  and through them change anything in your Home Assistant.
+  and through them change anything in your Home Assistant. Its link in the sidebar opens it. To do without it, open
+  **About** and turn it off under **Features**: that also frees the memory it takes.
 
 **To close a port**, open **Settings > Apps > AI Manager**, go to the **Configuration** tab, and under **Network**
 clear the port's field. Save and restart the app.
@@ -280,19 +284,20 @@ The agents work in the **Home folder**, `/data/workspace/homeassistant`, where t
 Two things update.
 
 - **The app**, through Home Assistant's app updates. Home Assistant downloads a ready-made image.
-- **AI Manager inside it**, with the agents and their tools. It looks for a new version by itself. On the **Update**
-  page you choose **Tested updates** (the normal choice), **Newest**, for people who help to test, or **Off**.
-  **Update now** does it at once. When a new version does not work, AI Manager goes back to the one before.
+- **AI Manager inside it**, with the agents and their tools. It looks for something new every two hours and updates
+  everything once a day, behind the other work of your machine. On the **Update** page you choose **Tested updates**
+  (the normal choice), **Newest**, for people who help to test, or **Off**. **Update now** does it at once. The page
+  says why an update did not go through. When a new version does not work, AI Manager goes back to the one before.
 
 A new version of AI Manager that needs a newer app waits until you update the app, and the page says so.
 
-## Backup and restore
+## Backup and Restore
 
 **Home Assistant's backups** include the app's data: accounts and sign-ins, keys, settings, `my-house` with its key,
 your skills and files. Programs that AI Manager can install again are left out. The first start after a restore
 installs them and takes some minutes.
 
-**The Backup and restore page** of AI Manager moves it to another install as one sealed file. The file holds the
+**The Backup and Restore page** of AI Manager moves it to another install as one sealed file. The file holds the
 sign-ins of the agents, the data and memories of the tools and the saved keys.
 
 1. Under **Unattended backups**, choose how often. The first time it makes the backup key and shows a **recovery
