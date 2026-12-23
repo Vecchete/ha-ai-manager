@@ -75,6 +75,17 @@ def test_only_the_page_and_yep_anywhere_are_published():
     assert set(CONFIG["ports_description"]) == set(ports)
 
 
+@pytest.mark.parametrize("port, could", [("8443/tcp", "read your saved keys"), ("3400/tcp", "change anything")])
+def test_an_open_port_says_who_can_use_it_what_they_could_do_and_how_to_close_it(port, could):
+    text = CONFIG["ports_description"][port]
+    for words in ("anyone on your network", "without a password", could, "clear the field", "restart"):
+        assert words in text, words
+
+
+def test_the_app_takes_standard_input_and_says_so():
+    assert CONFIG["stdin"] is True and CONTAINER["stdin"] is True
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    assert '\nCMD ["/usr/bin/python3", "/usr/lib/ai-manager-boot/aim_stdin.py"]\n' in dockerfile
 
 
 def test_the_options_are_the_ones_the_engine_reads():

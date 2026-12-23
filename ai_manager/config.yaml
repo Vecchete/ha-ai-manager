@@ -26,6 +26,9 @@ auth_api: true
 # Protection mode off on the app's page. It is on by default, and an app cannot turn its own. This key is what makes
 # Home Assistant show the switch, and it sets the security rating to 1. DOCS.md, "Root access", explains it.
 docker_api: true
+# What Home Assistant sends with hassio.app_stdin reaches the container's command, so that an automation can ask an
+# agent. Home Assistant lets only an administrator or an automation send it.
+stdin: true
 ports:
   8443/tcp: 8765
   8090/tcp: null

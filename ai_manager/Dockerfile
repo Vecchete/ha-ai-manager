@@ -106,6 +106,9 @@ COPY rootfs /
 RUN chmod 0755 /usr/bin/ai-manager /etc/s6-overlay/s6-rc.d/*/run \
     && python3 /usr/lib/ai-manager-boot/aim_boot.py --help > /dev/null
 
+# The container's command: what Home Assistant sends to the app's standard input, passed on to AI Manager.
+CMD ["/usr/bin/python3", "/usr/lib/ai-manager-boot/aim_stdin.py"]
+
 LABEL \
     io.hass.type="app" \
     io.hass.version="${BUILD_VERSION}" \
