@@ -35,7 +35,7 @@ ports and a backup are how you keep it from more.
 **Remote control** starts by itself after you sign an agent in: you can reach your agents from the maker's own app,
 the sessions go through that maker's servers, and anybody who can get into your account there reaches them. An account
 signed in with an API key never has it. **GenieACS**, which only matters if you manage routers or access points with
-it, also runs by itself where the processor allows it.
+it, also runs by itself where the processor allows it, until you turn it off on the page **About** under **Features**.
 
 **Two ports are open on your home network, without a password.** Anyone on your network can use the admin page (port
 8765), read your saved keys and change what your agents do. Anyone can use your agents in Yep Anywhere (port 3401) and

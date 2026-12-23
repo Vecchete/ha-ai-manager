@@ -206,7 +206,8 @@ Search, Google Maps, Microsoft 365 or Spotify, wait until you add yours.
 **GenieACS** manages routers and access points that speak TR-069. It only matters if you manage such devices with
 it. It runs by itself wherever the processor allows it: a PC or virtual machine with AVX, not a Raspberry Pi. Where it
 cannot run, AI Manager says why. Its web page asks for `admin` / `admin` until you change it, and its ports are closed
-until you open them.
+until you open them. It takes a few hundred megabytes of memory. If you don't use it, open **About** and turn it off
+under **Features**. It stays off until you turn it on again, and its devices and settings are kept.
 
 Your own instructions for the agents go in `my-house`.
 

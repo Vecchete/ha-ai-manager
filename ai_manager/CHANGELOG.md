@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.3
+
+- You can turn **GenieACS** off. It frees its memory, and your routers and access points can't report to it until you
+  turn it on again. Its devices and settings are kept. The switch is in **AI Manager**, on the page **About** under
+  **Features**. It stays on until you turn it off.
+- While GenieACS is off or starting, its address says so, and opens it once it runs. It was a bare `502 Bad Gateway`
+  before.
+
 ## 0.8.2
 
 - While Yep Anywhere is off or starting, its address says so, and opens it once it runs. It was a bare `502 Bad Gateway`
