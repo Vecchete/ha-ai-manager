@@ -102,9 +102,10 @@ Make the token in four steps:
 A fine-grained token works too. Give it all repositories, with **Administration** and **Contents** set to read and
 write, and the account permission **Git SSH keys**.
 
-**When the token ends**, AI Manager warns you 14 days before, on its page and in Home Assistant. After that it keeps
-running, but `my-house` is only saved on your machine and the agents can't use GitHub. Make a new token and paste it
-under **Resources** in AI Manager, or in the app's **Configuration** tab.
+**When the token ends**, AI Manager warns you 14 days before, on its page and in Home Assistant. It also tells you when
+GitHub refuses the token, because it was mistyped or revoked. Without a good token it keeps running, but `my-house` is
+only saved on your machine and the agents can't use GitHub. Make a new token and paste it under **Resources** in AI
+Manager, or in the app's **Configuration** tab.
 
 After the first start the field in **Configuration** only says that the token is stored. So nothing that looks at the
 app can read it.
@@ -380,6 +381,7 @@ What stays, for you to remove if you want:
 
 - **The machine runs short of memory**: turn heavy tools off on the **MCP** page, such as the browsers and reading
   text in pictures.
+- **The install stops with "An unknown error occurred"**: the download was cut off. Press **Install** again.
 - **The app does not start**: the GitHub token is missing. Paste it into **Configuration**.
 - **A tool stays on Starting**: its install has not finished, or failed. Its **i** shows the message and the log.
 - **A tool waits for a key**: its key button says which one and where to get it.
