@@ -75,6 +75,8 @@ def test_only_the_page_and_yep_anywhere_are_published():
     assert set(CONFIG["ports_description"]) == set(ports)
 
 
+
+
 def test_the_options_are_the_ones_the_engine_reads():
     assert CONFIG["options"] == {"log_level": "info"}
     assert CONFIG["schema"] == {"github_token": "password",
