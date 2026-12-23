@@ -374,6 +374,7 @@ What stays, for you to remove if you want:
 - the SSH key named **AI Manager** under **Settings > SSH and GPG keys** on GitHub, and the token under
   **Settings > Developer settings**
 - what the agents changed in Home Assistant, such as automations and dashboards
+- the folder `www/ai-manager` in Home Assistant's configuration, with one small file for the app's screen
 - Home Assistant backups that include the app
 - the sign-ins and connected apps in your accounts at the makers
 
