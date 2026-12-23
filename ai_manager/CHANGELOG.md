@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- The bar with **Terminal** and **Admin** is light or dark as Home Assistant is, no longer as the browser is. The switch
+  **Dark mode** on AI Manager's page still decides when you have used it.
+- The bar has the colors of Home Assistant's current release.
+
 ## 0.8.0
 
 - An automation or a script can ask an agent, once you switch **Automations** on.

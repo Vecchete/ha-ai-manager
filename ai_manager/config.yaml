@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.8.0"
+version: "0.8.1"
 image: "ghcr.io/vecchete/ai-manager"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
