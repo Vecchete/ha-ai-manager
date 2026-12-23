@@ -6,15 +6,65 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <script>
-// The mode of the bar: the choice the admin page's toggle keeps under this key (the shell and the page are served from
-// one origin), else the browser's own. Set before the first paint, and followed live when the page changes it.
+// The mode of the bar, by the admin page's own rule, so that the two always agree: the choice its toggle keeps under
+// this key (the shell and the page are served from one origin), else the mode of the Home Assistant around, else the
+// browser's own. Set before the first paint, and followed live when one of them changes.
+// Home Assistant's frames have one origin, so the parents are climbed while they may be read: one of another origin
+// throws, and then there is no answer. Home Assistant's document is the one with --primary-background-color. Its mode
+// is the lightness of the ground it shows (dark where white words read better than black). A ground that is no plain
+// color (a gradient, a picture, half transparent) says nothing: then its color-scheme answers when it says exactly
+// "dark" or "light", else the browser.
 (function () {
   var KEY = "ai-manager-theme";
   function stored() { try { var v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : null; } catch (e) { return null; } }
   function system() { return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
-  function apply() { document.documentElement.setAttribute("data-theme", stored() || system()); }
+  function home() {
+    try {
+      for (var frame = window; frame.parent && frame.parent !== frame;) {
+        frame = frame.parent;
+        var style = frame.getComputedStyle(frame.document.documentElement);
+        if (style.getPropertyValue("--primary-background-color").trim()) return frame;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function around() {
+    var frame = home();
+    if (!frame) return null;
+    try {
+      var style = frame.getComputedStyle(frame.document.documentElement);
+      var named = style.getPropertyValue("--primary-background-color").trim();
+      var plain = !frame.CSS || frame.CSS.supports("color", named);
+      var rgb = plain && /^rgb\(([0-9.]+), ([0-9.]+), ([0-9.]+)\)$/.exec(style.backgroundColor);
+      if (rgb) {
+        var light = [0.2126, 0.7152, 0.0722].reduce(function (sum, share, index) {
+          var part = rgb[index + 1] / 255;
+          return sum + share * (part <= 0.04045 ? part / 12.92 : Math.pow((part + 0.055) / 1.055, 2.4));
+        }, 0);
+        return light < 0.179 ? "dark" : "light";
+      }
+      var meta = frame.document.querySelector('meta[name="color-scheme"]');
+      var scheme = meta && meta.getAttribute("content");
+      return scheme === "dark" || scheme === "light" ? scheme : null;
+    } catch (e) { return null; }
+  }
+  function apply() { document.documentElement.setAttribute("data-theme", stored() || around() || system()); }
   apply();
   window.addEventListener("storage", function (event) { if (event.key === KEY || event.key === null) apply(); });
+  var outer = home();
+  if (outer && window.MutationObserver) {
+    var watch = null;
+    var observe = function () {
+      try {
+        watch = new window.MutationObserver(apply);
+        watch.observe(outer.document.documentElement, { attributes: true, attributeFilter: ["style"] });
+      } catch (e) {}
+    };
+    observe();
+    // A shell that left must not stay watched from Home Assistant's document; one that comes back looks again.
+    window.addEventListener("pagehide", function () { if (watch) watch.disconnect(); });
+    window.addEventListener("pageshow", function (event) { if (event.persisted) { observe(); apply(); } });
+  }
   if (window.matchMedia) {
     var query = matchMedia("(prefers-color-scheme: dark)");
     window.aiManagerShellQuery = query;
