@@ -46,8 +46,9 @@ def test_the_bar_uses_home_assistant_s_colors_in_both_modes():
     assert CSS.count("--link: #37c8fd") == 2, "the dark one, also before the script"
 
 
-def test_the_page_of_a_stopped_yep_has_the_bar_s_colors():
-    page = (SHELL / "yep-not-running.html").read_text(encoding="utf-8")
+@pytest.mark.parametrize("name", ["yep-not-running.html", "genieacs-not-running.html"])
+def test_the_page_of_a_stopped_program_has_the_bar_s_colors(name):
+    page = (SHELL / name).read_text(encoding="utf-8")
     light, dark = (re.findall(r"(--[a-z-]+): ([^;]+);", block) for block in re.findall(r":root \{([^}]*)\}", page))
     assert light and [name for name, _ in light] == [name for name, _ in dark]
     shell = (CSS.split(":root {", 1)[1].split("}", 1)[0], CSS.split(':root[data-theme="dark"] {', 1)[1].split("}", 1)[0])

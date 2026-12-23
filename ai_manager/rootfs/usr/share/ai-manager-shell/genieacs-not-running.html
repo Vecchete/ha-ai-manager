@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>GenieACS is not running</title>
+<style>
+/* Home Assistant's two modes, in the colors of the app's bar (shell.css). */
+:root { --bar: #ffffff; --page: #fafafa; --rule: rgba(0, 0, 0, 0.12); --ink: #141414; --ink-soft: #5e5e5e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bar: #1c1c1c; --page: #111111; --rule: rgba(225, 225, 225, 0.12); --ink: #e1e1e1; --ink-soft: #9b9b9b; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: var(--page);
+  color: var(--ink); font: 16px/1.5 Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 440px; padding: 24px; background: var(--bar); border: 1px solid var(--rule); border-radius: 12px; }
+h1 { margin: 0 0 12px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+p { margin: 8px 0 0; color: var(--ink-soft); }
+/* A phone at 200 % and more. */
+@media (max-width: 240px) { body { padding: 8px; } main { padding: 12px; } h1 { font-size: 17px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>GenieACS is not running</h1>
+<p>It is off or still starting. To turn it on, open AI Manager, go to About and use the switch under Features.</p>
+<p>It opens here by itself once it runs.</p>
+</main>
+<script>
+// GenieACS's own page takes this one's place once it answers. Nothing loads again before that, so whoever reads
+// this page, a screen reader too, is not interrupted.
+setInterval(function () {
+  fetch("/init", { cache: "no-store" }).then(function (answer) { if (answer.ok) location.reload(); }).catch(function () {});
+}, 5000);
+</script>
+</body>
+</html>

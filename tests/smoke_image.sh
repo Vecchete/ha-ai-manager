@@ -113,6 +113,16 @@ says https://127.0.0.1:3400/health "status 503" || fail "a stopped Yep Anywhere 
 agent /data/app/ai-manager/ai-manager system features yepanywhere on >/dev/null
 until_true 120 says https://127.0.0.1:3400/health "status 200"
 
+if [ "$arch" = amd64 ]; then
+    step "GenieACS turned off says so at its address, and turned on it is back"
+    agent /data/app/ai-manager/ai-manager system features genieacs off >/dev/null
+    until_true 30 says https://127.0.0.1:3000/ "<h1>GenieACS is not running</h1>"
+    says https://127.0.0.1:3000/init "status 503" || fail "a stopped GenieACS does not answer 503"
+    inside sh -c '! pgrep -x mongod' >/dev/null || fail "the database of a turned off GenieACS still runs"
+    agent /data/app/ai-manager/ai-manager system features genieacs on >/dev/null
+    until_true 120 says https://127.0.0.1:3000/init "status 200"
+fi
+
 step "Home Assistant's address gets into the page, any other does not"
 docker network create --subnet 172.30.32.0/23 "$name-ingress" >/dev/null
 docker network connect --ip 172.30.33.10 "$name-ingress" "$name"
