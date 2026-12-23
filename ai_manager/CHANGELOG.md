@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- While Yep Anywhere is off or starting, its address says so, and opens it once it runs. It was a bare `502 Bad Gateway`
+  before. You turn it off and on in **AI Manager**, on the page **About** under **Features**.
+- The documentation says what is new on AI Manager's page: a default model for each account, what an update waits for,
+  and the link to Yep Anywhere.
+
 ## 0.8.1
 
 - The bar with **Terminal** and **Admin** is light or dark as Home Assistant is, no longer as the browser is. The switch
