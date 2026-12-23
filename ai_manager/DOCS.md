@@ -193,6 +193,10 @@ Search, Google Maps, Microsoft 365 or Spotify, wait until you add yours.
 
 - A switch turns a tool on or off for all agents. **Apply** makes it happen, **Discard** forgets it.
 - A tool that needs a key waits for it. Its key button says where to get the key. **Forget** takes a saved one away.
+- **Microsoft 365** and **Spotify** work with your account there. Turn the tool on, press **Sign in** in its row and
+  follow the steps, on a computer or a phone. The row then says who is signed in. Spotify needs an app of your own,
+  which is free: the steps say how to make it. It also ends every sign-in after six months. Home Assistant tells you two
+  weeks before, and **Sign in again** gives you the next six.
 - The **i** of a tool says what it is for and what it installs, with its log and a restart button.
 - The keys are stored encrypted in the app's data. The eye beside a saved key shows it.
 
