@@ -1,9 +1,11 @@
 """The app folder: config.yaml, translations, versions, scripts, nginx, and what the repository must never hold."""
 
+import fcntl
 import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -225,6 +227,66 @@ def test_a_service_gets_home_assistants_time_zone(tmp_path, script):
 @pytest.mark.parametrize("script, nothing", [("ai-manager", ""), ("ttyd", "TZ=")])
 def test_a_service_starts_without_a_time_zone(tmp_path, script, nothing):
     assert _run_script(tmp_path, script, "") == nothing
+
+
+@pytest.mark.parametrize("trial, started", [
+    ("1111111 2222222 1 http://127.0.0.1:8766\n", {"engine system service run", "watcher watch"}),
+    ("", {"engine system service run"}), (None, {"engine system service run"})])
+def test_an_update_that_was_not_proven_is_judged_on_after_a_restart(tmp_path, trial, started):
+    """Somebody restarts the app because an update broke it: the engine may be too broken to start its watcher, so the
+    image starts the copy from before that update."""
+    data, calls, stubs = tmp_path / "data", tmp_path / "calls", tmp_path / "bin"
+    checkout, engine = data / "app" / "ai-manager", data / "home" / ".local" / "share" / "ai-manager"
+    for folder in (stubs, checkout, engine / "logs", engine / "state" / "update-watch"):
+        folder.mkdir(parents=True)
+    (stubs / "runuser").write_text('#!/bin/sh\nshift 3\nexec "$@"\n', encoding="utf-8")
+    (checkout / "ai-manager").write_text(f'#!/bin/sh\necho "engine $*" >> "{calls}"\n', encoding="utf-8")
+    for file in (stubs / "runuser", checkout / "ai-manager"):
+        file.chmod(0o755)
+    (engine / "state" / "update-watch" / "self-update.sh").write_text(
+        f'[ "$2" = "{checkout}" ] && echo "watcher $1" >> "{calls}"\n', encoding="utf-8")
+    if trial is not None:
+        (engine / "state" / "update-trial").write_text(trial, encoding="utf-8")
+    script = (APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d" / "ai-manager" / "run").read_text(encoding="utf-8")
+    subprocess.run(["bash", "-c", script.replace("/data/", f"{data}/")], env={"PATH": f"{stubs}:/usr/bin:/bin"},
+                   check=True, timeout=20)
+    # The watcher runs beside the engine: which of the two writes first is open.
+    for _ in range(100):
+        if len(calls.read_text(encoding="utf-8").splitlines()) >= len(started):
+            break
+        time.sleep(0.05)
+    assert set(calls.read_text(encoding="utf-8").splitlines()) == started
+
+
+def test_a_watcher_that_runs_is_left_alone(tmp_path):
+    """An engine that ends at once starts again every second: one watcher is enough."""
+    data, calls, stubs = tmp_path / "data", tmp_path / "calls", tmp_path / "bin"
+    state = data / "home" / ".local" / "share" / "ai-manager" / "state"
+    for folder in (stubs, data / "app" / "ai-manager", state / "update-watch", state.parent / "logs"):
+        folder.mkdir(parents=True)
+    (stubs / "runuser").write_text('#!/bin/sh\nshift 3\nexec "$@"\n', encoding="utf-8")
+    (data / "app" / "ai-manager" / "ai-manager").write_text(f'#!/bin/sh\necho engine >> "{calls}"\n', encoding="utf-8")
+    for file in (stubs / "runuser", data / "app" / "ai-manager" / "ai-manager"):
+        file.chmod(0o755)
+    (state / "update-watch" / "self-update.sh").write_text(f'echo watcher >> "{calls}"\n', encoding="utf-8")
+    (state / "update-trial").write_text("1 2 1 -\n", encoding="utf-8")
+    script = (APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d" / "ai-manager" / "run").read_text(encoding="utf-8")
+    with (state / "update-watch.lock").open("w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        subprocess.run(["bash", "-c", script.replace("/data/", f"{data}/")], env={"PATH": f"{stubs}:/usr/bin:/bin"},
+                       check=True, timeout=20)
+        time.sleep(0.5)
+    assert calls.read_text(encoding="utf-8").split() == ["engine"]
+
+
+def test_the_engines_watcher_is_where_the_image_looks_for_it(service):
+    update = (service / "src" / "scripts" / "lib" / "self-update.sh").read_text(encoding="utf-8")
+    for words in ("$state/update-trial", "$state/update-watch/self-update.sh", '"${1:-}" = "watch"',
+                  "ai-manager-update-watch.log", "read -r from to sup page", '>>"$state/update-bad"',
+                  "for name in log.sh ops-lock.sh self-update.sh"):
+        assert words in update, words
+    # One watcher at a time: another one ends.
+    assert re.search(r"flock .*\b6 \|\| return 0", update)
 
 
 def test_the_command_takes_the_time_zone_to_the_agent_user(tmp_path):

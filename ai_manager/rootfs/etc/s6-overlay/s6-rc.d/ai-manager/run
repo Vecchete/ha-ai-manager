@@ -11,7 +11,17 @@ if [ ! -x "$checkout" ]; then
 fi
 # Home Assistant's time zone, which s6 keeps with the rest of the container's environment.
 tz="$(cat /run/s6/container_environment/TZ 2>/dev/null)"
-exec runuser -u agent -- env -i \
-    HOME=/data/home USER=agent LOGNAME=agent SHELL=/bin/bash LANG=C.UTF-8 ${tz:+TZ="$tz"} \
-    PATH=/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-    "$checkout" system service run
+as_agent=(runuser -u agent -- env -i
+    HOME=/data/home USER=agent LOGNAME=agent SHELL=/bin/bash LANG=C.UTF-8 ${tz:+TZ="$tz"}
+    PATH=/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin)
+# An update of the engine that had not proven itself when the app stopped. The copy of the engine's watcher from before
+# that update goes on judging it here, since the new version may be too broken to start it, and takes the update back
+# when it does not work. A broken engine starts again every second: the watcher that runs holds a lock, and as long as
+# it does no other one is started.
+data=/data/home/.local/share/ai-manager
+if [ -s "$data/state/update-trial" ] && [ -f "$data/state/update-watch/self-update.sh" ] &&
+    "${as_agent[@]}" flock -n "$data/state/update-watch.lock" true; then
+    setsid "${as_agent[@]}" bash "$data/state/update-watch/self-update.sh" watch "${checkout%/*}" \
+        < /dev/null >> "$data/logs/ai-manager-update-watch.log" 2>&1 &
+fi
+exec "${as_agent[@]}" "$checkout" system service run

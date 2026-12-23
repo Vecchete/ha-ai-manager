@@ -173,6 +173,51 @@ def test_a_checkout_behind_the_image_moves_forward(tmp_path, service):
     assert head(new.checkout) == second
 
 
+def test_a_version_that_did_not_work_here_is_not_brought_back(tmp_path, service):
+    repo, first, second = service
+    old = make_boot(tmp_path, service, rev=first)
+    old.app.mkdir(parents=True)
+    old.prepare_checkout()
+    old.engine_state.mkdir(parents=True)
+    (old.engine_state / "update-bad").write_text(f"{'0' * 40}\n{second}\n", encoding="utf-8")
+    new = make_boot(tmp_path, service, rev=second)
+    assert new.prepare_checkout() == "taken back before"
+    assert head(new.checkout) == first and second[:12] in new.lines[-1]
+
+
+def test_a_move_by_the_image_is_judged_like_an_update(tmp_path, service):
+    """The run script starts the watcher's copy when there is a trial. It is the copy from before the move, and of two
+    moves in a row the way back leads to where the first one started."""
+    repo, first, second = service
+    library = repo / "src" / "scripts" / "lib"
+    library.mkdir(parents=True)
+    commits = []
+    for number in (1, 2, 3):
+        for name in aim_boot.WATCHER:
+            (library / name).write_text(f'[ "$1" = "watch" ]  # {number}\n', encoding="utf-8")
+        commits.append(commit(repo, 4, f"with a watcher {number}"))
+    boot = make_boot(tmp_path, service, rev=commits[0])
+    boot.app.mkdir(parents=True)
+    boot.engine_state.mkdir(parents=True)
+    boot.prepare_checkout()
+    for target in commits[1:]:
+        assert make_boot(tmp_path, service, rev=target).prepare_checkout() == "fast-forwarded"
+        trial = (boot.engine_state / "update-trial").read_text(encoding="utf-8")
+        assert trial == f"{commits[0]} {target} 1 http://127.0.0.1:8766\n"
+        kept = {file.name: file.read_text(encoding="utf-8") for file in (boot.engine_state / "update-watch").iterdir()}
+        assert set(kept) == set(aim_boot.WATCHER) and all(text.endswith("# 1\n") for text in kept.values())
+
+
+def test_an_engine_from_before_the_watcher_moves_without_a_trial(tmp_path, service):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service, rev=first)
+    boot.app.mkdir(parents=True)
+    boot.engine_state.mkdir(parents=True)
+    boot.prepare_checkout()
+    assert make_boot(tmp_path, service, rev=second).prepare_checkout() == "fast-forwarded"
+    assert not list(boot.engine_state.iterdir())
+
+
 def test_a_checkout_with_unsaved_changes_is_not_moved(tmp_path, service):
     repo, first, second = service
     old = make_boot(tmp_path, service, rev=first)

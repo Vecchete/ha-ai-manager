@@ -5,6 +5,7 @@
 - An automation or a script can ask an agent, once you switch **Automations** on.
 - The services and the terminal use the time zone of Home Assistant.
 - Home Assistant downloads a ready-made image, so an update no longer builds on your machine.
+- An update of AI Manager that does not work is taken back by itself, even when you restart the app meanwhile.
 - The documentation is written anew, and the settings are translated into Brazilian Portuguese. It says plainly
   who can use the two open ports and how to close them.
 

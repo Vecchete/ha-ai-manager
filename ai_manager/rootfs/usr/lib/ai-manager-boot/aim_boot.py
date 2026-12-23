@@ -49,6 +49,10 @@ OLD_PATHS = (
 # Folders 0.3 made, taken away only when empty.
 OLD_IF_EMPTY = ("sources", "agents")
 OWNER_MARK = "app/.owner"
+# The engine's watcher of an update (its src/scripts/lib/self-update.sh) with the libraries it reads, and the page it
+# looks at.
+WATCHER = ("log.sh", "ops-lock.sh", "self-update.sh")
+PAGE = "http://127.0.0.1:8766"
 # A host name as the engine's exposure module accepts one, after lowercasing.
 HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?")
 
@@ -92,6 +96,11 @@ class Boot:
     @property
     def checkout(self) -> Path:
         return self.app / "ai-manager"
+
+    @property
+    def engine_state(self) -> Path:
+        """Where the engine keeps its records, those of its updates among them."""
+        return self.home / ".local" / "share" / "ai-manager" / "state"
 
     @property
     def genieacs(self) -> Path:
@@ -289,11 +298,49 @@ class Boot:
         dirty = self.git("status", "--porcelain", "--untracked-files=no", cwd=self.checkout).stdout.strip()
         behind = self.git("merge-base", "--is-ancestor", "HEAD", commit, cwd=self.checkout).returncode == 0
         if branch == BRANCH and not dirty and behind:
+            if self.taken_back(commit):
+                self.log(f"the image's {commit[:12]} did not work here before, the checkout stays at {head[:12]}")
+                return "taken back before"
+            watched = self.step("the watcher of the update", self.keep_watcher)
             self.git("merge", "--quiet", "--ff-only", commit, cwd=self.checkout, check=True)
+            if watched:
+                self.step("the trial of the update", lambda: self.put_on_trial(head, commit))
             self.log(f"the checkout moved forward to the image's {commit[:12]}")
             return "fast-forwarded"
         self.log(f"the checkout is not behind the image's commit in a way it can follow ({'unsaved changes' if dirty else 'its own history'}), left as it is")
         return "left"
+
+    def taken_back(self, commit: str) -> bool:
+        """Whether the engine went back from *commit* once, because it did not work here."""
+        try:
+            return commit in (self.engine_state / "update-bad").read_text(encoding="utf-8").split()
+        except OSError:
+            return False
+
+    def keep_watcher(self) -> bool:
+        """Copy the engine's watcher as it is before the image moves the checkout, as the engine does before its own
+        updates. The service's run script starts the copy, which judges the move and takes it back when the engine does
+        not work after it. False for an engine from before the watcher."""
+        library, watch = self.checkout / "src" / "scripts" / "lib", self.engine_state / "update-watch"
+        if not self.engine_state.is_dir() or not all((library / name).is_file() for name in WATCHER):
+            return False
+        if '= "watch"' not in (library / "self-update.sh").read_text(encoding="utf-8"):
+            return False
+        if not (self.engine_state / "update-trial").is_file():
+            # With an earlier move still on trial, its copy is the one that worked.
+            watch.mkdir(exist_ok=True)
+            for name in WATCHER:
+                shutil.copyfile(library / name, watch / name)
+            self.chown(watch, recursive=True)
+        return True
+
+    def put_on_trial(self, head: str, commit: str) -> None:
+        """Record the move for the watcher: from where, to where, and that the supervisor and the page have to run. The
+        way back leads to the last commit that worked, also over an earlier move that was never judged."""
+        trial = self.engine_state / "update-trial"
+        earlier = trial.read_text(encoding="utf-8").split() if trial.is_file() else []
+        trial.write_text(f"{earlier[0] if earlier else head} {commit} 1 {PAGE}\n", encoding="utf-8")
+        self.chown(trial)
 
     def reset_to(self, commit: str, why: str) -> str:
         """Keep the checkout's state on a branch, and put main back on the image's commit."""
