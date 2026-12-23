@@ -111,7 +111,7 @@ def test_removing_says_what_stays_and_what_goes_with_the_app():
 
 
 def test_the_backup_page_is_explained():
-    for words in ("Backup and Restore", "recovery code", "Unattended backups", "Download a copy"):
+    for words in ("Backup and restore", "recovery code", "Unattended backups", "Download a copy"):
         assert words in section("Backup and restore"), words
 
 

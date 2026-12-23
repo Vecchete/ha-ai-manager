@@ -126,7 +126,7 @@ The app's screen has two tabs:
 - **Terminal**: where you talk to the agents. Closing the page does not end a running session. It keeps 50000 lines,
   takes the mouse, and sends and receives files with `sz` and `rz`.
 - **Admin**: the settings. **MCP** holds the tools of the agents. **Agent** holds the accounts. **Resources** holds
-  `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and Restore**, **Update**
+  `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and restore**, **Update**
   and **About**. **Automations** and **GenieACS** have pages of their own.
 
 ## my-house
@@ -292,7 +292,7 @@ A new version of AI Manager that needs a newer app waits until you update the ap
 your skills and files. Programs that AI Manager can install again are left out. The first start after a restore
 installs them and takes some minutes.
 
-**The Backup and Restore page** of AI Manager moves it to another install as one sealed file. The file holds the
+**The Backup and restore page** of AI Manager moves it to another install as one sealed file. The file holds the
 sign-ins of the agents, the data and memories of the tools and the saved keys.
 
 1. Under **Unattended backups**, choose how often. The first time it makes the backup key and shows a **recovery
