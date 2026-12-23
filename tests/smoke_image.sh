@@ -45,6 +45,8 @@ logged() { docker logs "$1" 2>&1 | grep -qF "$2"; }
 inside() { docker exec "$name" "$@"; }
 agent() { inside runuser -u agent -- env HOME="$home" PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" "$@"; }
 answers() { inside curl -sk -o /dev/null --max-time 5 "$1"; }
+# The answer and, after it, its status hold these words.
+says() { [[ "$(inside curl -sk --max-time 5 -w ' status %{http_code}' "$1")" == *"$2"* ]]; }
 
 step "what the image holds"
 bundled=$(docker run --rm --entrypoint git "$image" bundle list-heads /usr/lib/ai-manager/service.bundle | cut -d' ' -f1)
@@ -101,8 +103,15 @@ inside sh -c 'for p in /proc/[0-9]*; do grep -q "system.service.run" $p/cmdline 
     tr "\0" "\n" < $p/environ | grep -qx TZ=Pacific/Auckland && exit 0; done; exit 1' || fail "the service has no TZ"
 
 step "the two ports a new install publishes answer"
-until_true 60 answers https://127.0.0.1:8443/health
-until_true 120 answers https://127.0.0.1:3400/health
+until_true 60 says https://127.0.0.1:8443/health "status 200"
+until_true 120 says https://127.0.0.1:3400/health "status 200"
+
+step "Yep Anywhere turned off says so at its address, and turned on it is back"
+agent /data/app/ai-manager/ai-manager system features yepanywhere off >/dev/null
+until_true 30 says https://127.0.0.1:3400/ "<h1>Yep Anywhere is not running</h1>"
+says https://127.0.0.1:3400/health "status 503" || fail "a stopped Yep Anywhere does not answer 503"
+agent /data/app/ai-manager/ai-manager system features yepanywhere on >/dev/null
+until_true 120 says https://127.0.0.1:3400/health "status 200"
 
 step "Home Assistant's address gets into the page, any other does not"
 docker network create --subnet 172.30.32.0/23 "$name-ingress" >/dev/null

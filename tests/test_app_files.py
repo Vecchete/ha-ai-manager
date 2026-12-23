@@ -379,6 +379,20 @@ YEP = NGINX[NGINX.index("listen 3400"):NGINX.index("listen 3000")]
 GENIEACS = NGINX[NGINX.index("listen 3000"):]
 
 
+def test_a_yep_that_does_not_run_says_so_and_never_shows_a_bare_502():
+    """It can be turned off (AI Manager's page, About). Whoever opens its address then reads where to turn it on, and
+    gets Yep Anywhere by itself once it answers."""
+    assert "error_page 502 504 =503 /yep-not-running.html;" in YEP and "proxy_intercept_errors" not in NGINX
+    where = YEP[YEP.index("location = /yep-not-running.html {"):]
+    where = where[:where.index("}")]
+    for line in ("internal;", "root /usr/share/ai-manager-shell;", 'add_header Cache-Control "no-store" always;'):
+        assert line in where, line
+    page = (APP / "rootfs/usr/share/ai-manager-shell/yep-not-running.html").read_text(encoding="utf-8")
+    assert "<h1>Yep Anywhere is not running</h1>" in page and "go to About and use the switch under Features" in page
+    assert 'fetch("/health", { cache: "no-store" })' in page and 'http-equiv="refresh"' not in page
+    assert not re.search(r'(?:src|href)=', page), "nothing else answers on that port meanwhile"
+
+
 def test_yep_is_fronted_with_https_on_both_families_and_plain_http_goes_to_https():
     assert "listen 3400 ssl;" in YEP and "listen [::]:3400 ssl;" in YEP
     assert "error_page 497 =301 https://$http_host$request_uri;" in YEP
