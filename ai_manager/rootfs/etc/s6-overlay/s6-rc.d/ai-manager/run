@@ -9,7 +9,9 @@ if [ ! -x "$checkout" ]; then
     sleep 30
     exit 1
 fi
+# Home Assistant's time zone, which s6 keeps with the rest of the container's environment.
+tz="$(cat /run/s6/container_environment/TZ 2>/dev/null)"
 exec runuser -u agent -- env -i \
-    HOME=/data/home USER=agent LOGNAME=agent SHELL=/bin/bash LANG=C.UTF-8 \
+    HOME=/data/home USER=agent LOGNAME=agent SHELL=/bin/bash LANG=C.UTF-8 ${tz:+TZ="$tz"} \
     PATH=/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     "$checkout" system service run

@@ -12,7 +12,7 @@ AGENT_PATH="$AGENT_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr
 as_agent() {
     if [ "$(id -u)" -eq 0 ]; then
         exec runuser -u agent -- env -i HOME="$AGENT_HOME" USER=agent LOGNAME=agent SHELL=/bin/bash \
-            PATH="$AGENT_PATH" LANG=C.UTF-8 TERM="${TERM:-xterm-256color}" "$@"
+            PATH="$AGENT_PATH" LANG=C.UTF-8 TERM="${TERM:-xterm-256color}" ${TZ:+TZ="$TZ"} "$@"
     fi
     exec "$@"
 }

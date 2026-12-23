@@ -340,6 +340,16 @@ def test_the_boot_asks_the_supervisor_once_and_names_the_host_in_the_certificate
     assert "DNS:box.local" in sans and "IP Address:192.0.2.7" in sans
 
 
+# the time zone -------------------------------------------------------------------------------------------------
+
+def test_the_engine_gets_the_time_zone(tmp_path, monkeypatch):
+    boot = aim_boot.Boot(data=tmp_path)
+    monkeypatch.delenv("TZ", raising=False)
+    assert "TZ" not in boot.env()
+    monkeypatch.setenv("TZ", "Australia/Perth")
+    assert boot.env()["TZ"] == "Australia/Perth"
+
+
 # what the image says it fronts ---------------------------------------------------------------------------------
 
 def test_the_image_lists_what_it_fronts_and_drops_what_is_not_a_port_pair(tmp_path, service):

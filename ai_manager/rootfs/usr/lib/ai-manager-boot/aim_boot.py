@@ -113,8 +113,9 @@ class Boot:
 
     def env(self) -> dict[str, str]:
         """The environment the engine's commands run in: no Supervisor token, nothing of the container's."""
+        zone = os.environ.get("TZ", "")
         return {"HOME": str(self.home), "USER": AGENT, "LOGNAME": AGENT, "SHELL": "/bin/bash", "PATH": PATH,
-                "LANG": "C.UTF-8", "GIT_TERMINAL_PROMPT": "0"}
+                "LANG": "C.UTF-8", "GIT_TERMINAL_PROMPT": "0", **({"TZ": zone} if zone else {})}
 
     def git(self, *args: str, cwd: Path | None = None, check: bool = False, timeout: int = GIT_TIMEOUT
             ) -> subprocess.CompletedProcess[str]:

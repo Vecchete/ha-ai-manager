@@ -171,6 +171,52 @@ def test_the_agent_user_and_its_terminal():
         assert line in tmux, line
 
 
+def _run_script(tmp_path, script, zone):
+    """Runs a service's run script with stand-ins for what it starts, and returns what that got of the time zone."""
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    s6 = tmp_path / "TZ"
+    if zone:
+        s6.write_text(zone, encoding="utf-8")
+    text = (APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d" / script / "run").read_text(encoding="utf-8")
+    text = text.replace("/run/s6/container_environment/TZ", str(s6)).replace("/run/ai-manager", str(tmp_path / "run"))
+    text = text.replace("/usr/local/bin/ttyd", "ttyd").replace("/data/app/ai-manager/ai-manager", "/bin/true")
+    # runuser drops to the user and runs what follows "--": here it runs that as it is.
+    (stubs / "runuser").write_text('#!/bin/sh\nshift 3\nexec "$@"\n', encoding="utf-8")
+    (stubs / "ttyd").write_text('#!/bin/sh\nprintf "TZ=%s" "${TZ-}"\n', encoding="utf-8")
+    (stubs / "env").write_text('#!/bin/sh\nfor word; do case "$word" in TZ=*) printf %s "$word";; esac; done\n',
+                               encoding="utf-8")
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    return subprocess.run(["bash", "-c", text], env={"PATH": f"{stubs}:/usr/bin:/bin"}, capture_output=True,
+                          text=True, check=True).stdout
+
+
+@pytest.mark.parametrize("script", ["ai-manager", "ttyd"])
+def test_a_service_gets_home_assistants_time_zone(tmp_path, script):
+    assert _run_script(tmp_path, script, "America/Sao_Paulo") == "TZ=America/Sao_Paulo"
+
+
+@pytest.mark.parametrize("script, nothing", [("ai-manager", ""), ("ttyd", "TZ=")])
+def test_a_service_starts_without_a_time_zone(tmp_path, script, nothing):
+    assert _run_script(tmp_path, script, "") == nothing
+
+
+def test_the_command_takes_the_time_zone_to_the_agent_user(tmp_path):
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "id").write_text("#!/bin/sh\necho 0\n", encoding="utf-8")
+    (stubs / "runuser").write_text('#!/bin/sh\nshift 3\nfor word; do case "$word" in TZ=*) printf %s "$word";; '
+                                   'esac; done\n', encoding="utf-8")
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    text = (APP / "rootfs" / "usr" / "bin" / "ai-manager").read_text(encoding="utf-8")
+    text = text.replace("/data/app/ai-manager/ai-manager", "/bin/true")
+    done = subprocess.run(["bash", "-c", text, "ai-manager", "status"], env={"PATH": f"{stubs}:/usr/bin:/bin",
+                          "TZ": "Asia/Tokyo"}, capture_output=True, text=True, check=True)
+    assert done.stdout == "TZ=Asia/Tokyo"
+
+
 PROFILE = APP / "rootfs" / "etc" / "profile.d" / "ai-manager.sh"
 
 
