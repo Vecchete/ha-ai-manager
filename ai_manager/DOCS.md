@@ -227,6 +227,9 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
 - An automation may **only look** unless you allow more on the **Automations** page. Such a run reads your house and
   searches the web. It changes nothing, and it opens no web address, so that a text from outside, such as the subject
   of a mail, cannot make it send something to a stranger.
+- To let one act, choose **Look and act** on that page, and **Also act** in the action or in the blueprint **Ask at a
+  fixed time**. In the other blueprint, turn on the button **Fix it**. The agent then does what you wrote, without
+  asking you first.
 - Only an administrator, or an automation, can use it.
 - Two run at once and the rest wait. There is a limit of runs in an hour, and a time limit for each.
 - The page lists the last runs, with what was asked and how it ended.
