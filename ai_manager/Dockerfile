@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.7.1
+ARG BUILD_VERSION=0.8.0
 ARG TTYD_VERSION=1.7.7
 ARG GH_VERSION=2.107.0
 
@@ -35,8 +35,8 @@ RUN apt-get update \
 # What the servers and the terminal need from the system and AI Manager does not install itself: a browser and
 # the libraries it loads (kindly-web-search drives an installed Chromium, crawl4ai and Playwright can use it too),
 # the fonts it draws with, the libraries paddleocr loads, the libraries GenieACS's MongoDB loads (the engine downloads
-# mongod, which links libcurl, libssl and liblzma), and the media, document and share tools the old Claude
-# add-on gave the agents. The runtimes (Node.js, uv, Python, ripgrep, pandoc), Typst for PDF files and the other
+# mongod, which links libcurl, libssl and liblzma), and the media, document and share tools the
+# agents use. The runtimes (Node.js, uv, Python, ripgrep, pandoc), Typst for PDF files and the other
 # tools of the servers' definitions are not here: AI Manager installs and updates them itself, in /data or with
 # sudo.
 RUN apt-get update \

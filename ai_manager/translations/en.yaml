@@ -1,17 +1,10 @@
 configuration:
   github_token:
-    name: GitHub token
-    description: >-
-      A personal access token of your GitHub account. AI Manager does not start without it. It keeps your
-      house's private repository and fetches your skills, puts the agents' SSH key on your account, signs gh in, and the github MCP
-      server uses it. Make a classic token at https://github.com/settings/tokens with the scopes repo,
-      read:org, admin:public_key and workflow. GitHub can't renew a token through its API, so choose No
-      expiration, or AI Manager warns you on its page and in Home Assistant 14 days before it ends.
-      Once the app has started, the token is in AI Manager's own store and this field only says so. Type
-      a new token to replace it.
+    name: "GitHub token"
+    description: "A token of your own free GitHub account. AI Manager does not start without it. It makes one private repository there, my-house, which is the main place for what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key that never leaves this machine. Make a classic token at https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key with repo (your private repository), read:org (GitHub's sign-in tool asks for it) and admin:public_key (puts the agents' key for Git on your account). Choose No expiration, or AI Manager warns you 14 days before the token ends. After the first start this field only says that the token is stored. Type a new one to replace it."
   log_level:
-    name: Log level
-    description: How much the app writes to its log.
+    name: "Log level"
+    description: "How much the app writes to its log."
 network:
   8443/tcp: "The admin page over HTTPS, without the terminal. It is open: anyone on your network can use it without a password, read your saved keys and change what your agents do. To close it, clear the field, save and restart the app."
   8090/tcp: "MCP server brave-search (Brave Search) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."

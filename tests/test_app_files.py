@@ -150,13 +150,27 @@ def test_a_backup_keeps_what_a_person_put_beside_the_programs():
         assert f"{folder}/**" not in excluded and folder not in excluded
 
 
-def test_every_option_and_port_is_translated():
-    translations = yaml.safe_load((APP / "translations" / "en.yaml").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("language", ["en", "pt-BR"])
+def test_every_option_and_port_is_translated(language):
+    translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
     names = translations["configuration"]
     assert set(names) == set(CONFIG["schema"])
     for entry in names.values():
         assert entry["name"] and entry["description"]
     assert set(translations["network"]) == set(CONFIG["ports"])
+
+
+def test_the_english_translation_is_what_config_says():
+    translations = yaml.safe_load((APP / "translations" / "en.yaml").read_text(encoding="utf-8"))
+    assert translations["network"] == CONFIG["ports_description"]
+
+
+def test_the_portuguese_translation_is_not_the_english_one():
+    english, portuguese = (yaml.safe_load((APP / "translations" / f"{name}.yaml").read_text(encoding="utf-8"))
+                           for name in ("en", "pt-BR"))
+    assert not [port for port, text in portuguese["network"].items() if text == english["network"][port]]
+    for key, entry in portuguese["configuration"].items():
+        assert entry["description"] != english["configuration"][key]["description"]
 
 
 def test_scripts_are_executable():
@@ -436,7 +450,7 @@ def test_the_image_is_thin():
     # What AI Manager installs and updates itself stays out of the image.
     for dropped in ("nodejs.org", "astral-sh/uv", "texlive", "pandoc", "ripgrep"):
         assert dropped not in code, dropped
-    # The browser kindly-web-search drives and the tools the old Claude add-on gave the agents stay in.
+    # The browser kindly-web-search drives and the tools the agents use stay in.
     for kept in ("git", "curl", "sudo", "python3-yaml", "python3-cryptography", "openssh-client", "nginx", "tmux",
                  "chromium", "ffmpeg", "imagemagick", "exiftool", "poppler-utils",
                  "TTYD_VERSION", "GH_VERSION"):

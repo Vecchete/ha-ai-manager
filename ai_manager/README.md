@@ -1,0 +1,23 @@
+# AI Manager
+
+Ask in your own words, and an AI agent does the job in your Home Assistant. It finds why a device stopped answering,
+writes an automation, builds a dashboard or checks what an update could break.
+
+AI Manager runs **Claude Code**, **Codex** and **Antigravity** next to Home Assistant, with your own account. It keeps
+what it knows about your house in a private repository, `my-house`, on your GitHub account.
+
+[![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
+
+**You need**
+
+- Home Assistant OS with Home Assistant 2026.12 or newer, on a 64-bit machine. A PC or virtual machine needs a
+  processor with AVX.
+- 4 GB of memory works, without the heavy tools. 8 GB is recommended.
+- A free GitHub account, and a token of it. The app does not start without one.
+- A paid plan or an API key of Claude, ChatGPT or Google.
+
+**Before you install, know this.** The agents can do everything an administrator can, without asking first. What
+they read while they work goes to the maker of the agent. Two ports are open on your home
+network without a password, and you can close them. AI Manager costs nothing, the maker charges what it charges.
+
+The **Documentation** tab has the steps, what the app may do and how to remove it.

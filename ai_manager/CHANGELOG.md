@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- An automation or a script can ask an agent, once you switch **Automations** on.
+- The services and the terminal use the time zone of Home Assistant.
+- Home Assistant downloads a ready-made image, so an update no longer builds on your machine.
+- The documentation is written anew, and the settings are translated into Brazilian Portuguese. It says plainly
+  who can use the two open ports and how to close them.
+
 ## 0.7.1
 
 - The network tools answer in the terminal and to the agents. `arp-scan`, `iftop`, `ethtool`, `nft` and others said
@@ -7,7 +15,6 @@
 - `bat` and `fd` work under those names.
 - New in the toolbox: `bmon`, `iptraf-ng`, `termshark`, `masscan` and `speedtest-cli`.
 - Documents can be turned into PDF files. AI Manager downloads Typst for that itself.
-- The documentation says how to keep a program of your own: name it under `packages:` in `my-house/jobs.yaml`.
 
 ## 0.7.0
 
@@ -55,9 +62,8 @@ AI Manager is a self-updating application now, and the app is its container.
 
 Everything is managed from the admin page now, and the page does a lot more.
 
-- Every MCP server of the Claude add-on, 29 of them, one definition file each, so adding or removing one
-  is adding or removing a file. They run once for every agent, on the add-on's ports, and the ones that
-  need a key wait for it.
+- 29 MCP servers, one definition file each, so adding or removing one is adding or removing a file. They run once
+  for every agent, and the ones that need a key wait for it.
 - The MCP page is a marketplace by kind, with a key button that says where to get each key, and an
   Apply bar. The servers you turn on or off stay that way after a restart.
 - A credential stash, encrypted in the app's data. Only the admin page writes it.
@@ -68,7 +74,7 @@ Everything is managed from the admin page now, and the page does a lot more.
   Forget. The Git identity and the SSH key follow, with Add to GitHub.
 - A Resources page: your GitHub token, the skill repositories every agent loads, and the workspace the
   terminal opens in. AI Manager pulls them every hour and never over your changes.
-- The terminal is the Claude add-on's: one tmux session every tab joins, with its look and options.
+- The terminal is one tmux session that every tab joins.
 - The page moves: pages cross-fade, dialogs and the bar fade in and out, a row that goes folds, an
   account you move glides. With reduced motion asked for, things only fade.
 - The Configuration screen keeps only the log level and the updates. The first start moves the

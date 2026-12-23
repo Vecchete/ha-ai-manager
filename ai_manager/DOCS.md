@@ -1,195 +1,329 @@
 # AI Manager
 
-AI Manager runs Claude Code, Codex and Antigravity inside Home Assistant, with their MCP servers,
-their accounts and an admin page to manage all of it.
+AI Manager puts an AI agent to work on your Home Assistant. You ask in your own words, and the agent looks at your
+house and does the job: it reads devices and logs, writes automations and dashboards, finds out why something broke.
 
-It is two projects. This app is the container: the image, the services, the terminal and the screen
-in Home Assistant. [AI Manager Service](https://github.com/Vecchete/ai-manager-service) is the
-application that runs in it, and it updates itself.
+An agent here is a program from one of three makers: **Claude Code** (Anthropic), **Codex** (the maker of ChatGPT)
+or **Antigravity** (Google). You use it with your own account. AI Manager installs the three, keeps them up to date,
+gives them the tools for your house and puts them in the Home Assistant sidebar.
 
-## Install and first start
+Five things to ask it:
 
-AI Manager runs on Home Assistant OS, as this app.
+1. "Which devices in my house are not answering, and why?"
+2. "Make an automation that turns on the hall light when the door opens at night. Show it to me before you save it."
+3. "My electricity use went up this month. What is using it?"
+4. "Back up Home Assistant, then tell me what could break if I update it now."
+5. "Make me a simple dashboard for the tablet in the kitchen."
 
-1. In **Settings > Apps > App store > Repositories**, add `https://github.com/Vecchete/ha-ai-manager`, then
-   install **AI Manager**.
-2. Give it your GitHub token in the app's **Configuration** (see **Resources** below), start the app and open
-   **AI Manager** in the sidebar.
-3. The first start installs the three agents, their account tools and the MCP servers. It takes a few minutes and
-   needs internet access.
-4. Open **Admin**, then **Resources**, and press **Make it now** under My house. It reads your house into a private
-   repository of yours.
-5. Open **MCP**. A server that waits for a key says which one, and its key button says where to get it. Type the
-   keys, then press **Apply**.
-6. Open **Agent** and add an account to each agent with its **+**.
-7. Open **Terminal** and run `claude`, `codex` or `agy`.
+You can ask in your own language. The house instructions are written in English and in Brazilian Portuguese.
 
-The agents can look after your house now, but not the operating system under it. If you want that too, see **Root
-access** below.
+## What you need
 
-## The Home folder and my-house
+- **Home Assistant OS** with Home Assistant 2026.12 or newer, on a 64-bit machine: a Raspberry Pi 4 or 5, a mini PC
+  or a virtual machine.
+- On a PC or a virtual machine, a processor with **AVX**. A virtual machine needs the processor type of its host.
+- **Memory**: 4 GB works, without the heaviest tools: the browsers, reading text in pictures and Serena, which is for
+  code. 8 GB is recommended and gets everything. At rest, a machine with 4 GB then uses about 2.2 GB, Home Assistant
+  included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
+- **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
+- **Internet**, all the time.
+- A free **GitHub account**.
+- A paid plan or an API key for at least one of **Claude**, **ChatGPT** or **Google**.
 
-The agents work in the **Home folder**, `/data/workspace/homeassistant`, where the terminal opens. AI Manager makes
-it: a plain folder, not a Git repository.
+## What it costs
 
-- `AGENTS.md` tells the agents how to work there. A later version brings it up to date while you did not change it.
-- `scratchpad/` is for scripts and outputs of one job. Nothing there is saved anywhere else.
-- `my-house/` is your one private repository, `my-house`, on your GitHub account. All three agents read it as a
-  skill: your rooms and devices, your decisions, and your passwords, each encrypted. The key stays on this computer
-  and Home Assistant's backups of the app hold it. Keep a backup: without the key the passwords cannot be read. The
-  other facts stay readable in the private repository.
+AI Manager costs nothing. The maker of the agent charges what it charges: your monthly plan, or each use of an API
+key. Long jobs and automations that ask an agent count against the same plan. Some tools you can turn on, such as
+Google Maps, have their own prices.
 
-A new install with the same token finds your `my-house` again. AI Manager saves it every hour.
+## What it may do in your house
 
-`my-house/jobs.yaml` holds your own scripts that run by themselves, such as a weekly check of the house. AI Manager
-starts each when it is due and tells Home Assistant about one that fails. The Resources page counts them.
+**Everything an administrator can, without asking you first.** The agents run with full access. They can read and
+change your Home Assistant configuration, call any device, install, stop and update apps, open your backups and use
+your GitHub token on your GitHub account.
 
-A Home folder made by an older version, or one that was a Git checkout, is moved once to
-`/data/workspace/.previous/`. It is never deleted, nothing is copied out of it, and a Home Assistant notice says
-where it is.
+Their instructions tell them to take care, and to ask before they do something risky. An instruction is not a lock.
+To keep it from more than that:
 
-## The screen
+- Leave **Protection mode** on. Then the operating system under Home Assistant stays closed to the agents.
+- Close the two network ports that are open after an install, if you don't use them. See **The ports**.
+- If you don't want remote control, sign the agents in with an API key. See **Agents and accounts**.
+- Leave automations at **Only look**.
+- Keep a Home Assistant backup somewhere else.
+- If the agents must stay away from your other code on GitHub, use a separate free account for AI Manager.
 
-The app's screen in Home Assistant has two tabs.
+The full list of what the app can reach is under **What the app can reach**.
 
-- **Terminal**: the terminal of the Claude add-on. Every tab joins the same tmux session, so closing
-  the page leaves a long agent session running. It keeps 50000 lines, takes the mouse, and sends and
-  receives files with `sz` and `rz`.
-- **Admin**: the admin page, with these pages in its sidebar:
-  - **MCP**: the servers in use, by kind. The bag icon opens the marketplace with the rest.
-  - **Agent**: Claude Code, Codex and Antigravity with their accounts, then the Git identity and the SSH key.
-  - **Resources**: My house, your GitHub token and the skills from GitHub.
-  - **Performance**: the load, the memory and the storage, by what each process belongs to.
-  - **Backup and Restore**: your keys, sign-ins and memories in one sealed file.
-  - **Update**: what runs, **Update now**, and how often it updates.
-  - **About**: the versions of the app and of the application, and when it last updated.
+## What leaves your house
 
-A server you turn on or off waits for **Apply**, so you can still change your mind. What can't be
-undone, such as forgetting an account, asks first.
+- **To the maker of the agent you use** (Anthropic, OpenAI or Google): what you type, the instructions, and whatever
+  the agent reads while it works. That can be names of rooms and devices, states, logs, files and camera pictures.
+  Their own privacy rules apply.
+- **To GitHub**: your private repository `my-house`. Passwords in it are encrypted. The rest is readable to you and
+  to GitHub. Also the agents' public SSH key.
+- **To search and documentation services** (DuckDuckGo, Context7, DeepWiki): what an agent searches for.
+- **To the service of each tool you turn on**, such as Google, Spotify or Microsoft.
+- **Downloads**: AI Manager fetches programs and updates from their makers.
+- **Remote control**, which starts after you sign an agent in: those sessions go through the servers of the agent's
+  maker, and anybody who can get into your account there can reach them.
 
-## The ports
+AI Manager has no server of its own.
 
-The admin page also answers on the app's own port, without the tabs and without the terminal. The port is 8765 by
-default. Open `https://<your Home Assistant>:8765/` from another machine. The app makes its own certificate, so the
-browser asks once whether to trust it. The page asks for no password: anyone on your network can open it and change
-what it changes.
+## Install
 
-Port 3401 serves Yep Anywhere, the agents' sessions in a browser or on a phone, over HTTPS and without a password.
-To close a port, clear it in the app's **Network** section. Every other port of that section (the MCP servers, and
-GenieACS for routers) is off until you set it.
+[![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
-## MCP servers
+1. Press the button above. Or open **Settings > Apps > App store**, choose **Repositories** in the menu, and add
+   `https://github.com/Vecchete/ha-ai-manager`.
+2. Install **AI Manager** from the app store.
+3. Make a GitHub token, as the next section says, and paste it into the app's **Configuration** tab.
+4. Press **Start**, then **Open Web UI**. You can also switch on **Show in sidebar**.
 
-AI Manager knows 29 servers, the ones the Claude add-on ran, and turns on every one it can.
+## The GitHub token
 
-- A switch turns a server on or off for the three agents at once. **Apply** makes the changes happen,
-  **Discard** forgets them. What you choose is kept in the app's data, so it stays after a restart, an
-  update or a new default.
-- A server that needs a key waits for it. Its key button lists each key with where to get it, and
-  **Forget** takes a saved one away. A key you type for a server you're turning on waits with the
-  switch until **Apply**.
-- AI Manager runs each server once for every agent, on a port of its own from 8000 to 8999 that only
-  the app reaches. A server that speaks over its standard input and output runs behind a bridge that
-  serves it over HTTP. A remote server, such as context7, runs elsewhere and the agents reach it
-  directly.
-- The **i** of a server says why it matters, how it runs and what it installs, with its log and a
-  restart button.
+AI Manager does not start without it. With the token it makes one **private repository, `my-house`**, on your own
+free GitHub account. It is the main place for your house. See **my-house** below.
 
-The keys live in the app's credential stash, a file encrypted with a key of its own, both in the
-app's data. Only the admin page writes it. The page never shows a saved key again.
+Make the token in four steps:
+
+1. Sign in to GitHub, or make a free account.
+2. Open
+   [this link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key).
+   It fills in the name and the three rights.
+3. Under **Expiration**, choose **No expiration**, or a date you will remember. Press **Generate token**.
+4. Copy the token and paste it into **GitHub token** in the app's **Configuration** tab. GitHub shows it only once.
+
+| Right | Why AI Manager needs it |
+|---|---|
+| `repo` | Makes and saves your private repository `my-house`, and reads the skill repositories you add |
+| `read:org` | GitHub's own command line tool asks for it before it signs in |
+| `admin:public_key` | Puts the agents' SSH key for Git on your account |
+
+A fine-grained token works too. Give it all repositories, with **Administration** and **Contents** set to read and
+write, and the account permission **Git SSH keys**.
+
+**When the token ends**, AI Manager warns you 14 days before, on its page and in Home Assistant. After that it keeps
+running, but `my-house` is only saved on your machine and the agents can't use GitHub. Make a new token and paste it
+under **Resources** in AI Manager, or in the app's **Configuration** tab.
+
+After the first start the field in **Configuration** only says that the token is stored. So nothing that looks at the
+app can read it.
+
+## The first hour
+
+1. **Start the app and wait.** The first start downloads the agents and their tools. With a fast connection the page
+   answers at once and everything is there after about ten minutes.
+2. **Press Open Web UI**, or **AI Manager** in the sidebar.
+3. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
+   into it. Open **Admin**, then **Resources**. If you do not see it there, press **Make it now**.
+4. **Add an account to an agent.** Open **Admin**, then **Agent**, and press the **+** of Claude Code, Codex or
+   Antigravity. Follow the link, or paste an API key.
+5. **Say hello.** Open **Terminal** and run `claude`, `codex` or `agy`. Ask one of the five things above.
+
+The app's screen has two tabs:
+
+- **Terminal**: where you talk to the agents. Closing the page does not end a running session. It keeps 50000 lines,
+  takes the mouse, and sends and receives files with `sz` and `rz`.
+- **Admin**: the settings. **MCP** holds the tools of the agents. **Agent** holds the accounts. **Resources** holds
+  `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and Restore**, **Update**
+  and **About**. **Automations** and **GenieACS** have pages of their own.
+
+## my-house
+
+`my-house` is one private repository on your GitHub account. AI Manager makes it at the first start. It holds:
+
+- what is true about your house: rooms, devices, habits, decisions
+- your own rules for the agents, which they read at the start of every session
+- your scripts, and the jobs that run them by themselves (`jobs.yaml`)
+- passwords, each one encrypted
+
+The key that opens the passwords stays on your machine. It is never sent to GitHub. Home Assistant's backups of the
+app hold it. To keep your own copy, run this in the **Terminal**, choose a passphrase, and keep the file somewhere
+safe:
+
+```sh
+ai-manager house key export ~/my-house-key.txt
+sz ~/my-house-key.txt
+rm ~/my-house-key.txt
+```
+
+To look at your repository, open GitHub and choose **my-house** in your repositories. Nobody else can see it.
+
+A second machine, or a new install, with a token of the same account finds it again. To open the passwords there,
+bring the key file and run `ai-manager house key import` with the file.
+
+AI Manager saves `my-house` every hour. The **Resources** page shows when GitHub last got it and what is wrong, if
+anything. In the terminal that is `ai-manager house status`.
 
 ## Agents and accounts
 
-AI Manager installs the newest Claude Code, Codex and Antigravity, and updates them with itself.
-**Update now** on the Update page does it at once.
+AI Manager installs the newest Claude Code, Codex and Antigravity, and updates them.
 
-They run with full access, as their harness settings say: Claude Code in bypass permissions mode,
-Codex with no approvals and no sandbox of its own, Antigravity with every tool allowed. They run as
-the user `agent`, whose home is `/data/home`, since Claude Code refuses full access as root. `agent`
-can run anything as root with `sudo`, without a password.
+They run with full access, without asking before each step. They run as the user `agent`, whose home is
+`/data/home`. `agent` can run anything as root with `sudo`, without a password.
 
-Each agent can have several accounts, kept and rotated by
-[claude-switch](https://github.com/Vecchete/claude-switch),
-[codex-switch](https://github.com/Vecchete/codex-switch) and
-[agy-switch](https://github.com/Vecchete/agy-switch). The app installs them on its first start.
+Each agent can have several accounts.
 
-- **+** adds an account: a sign-in gives you a link and a code to paste back, or a code to type on
-  the vendor's page, and a key is pasted once.
-- **Rotation** moves to the next account with room when the one in use runs out, in the order of the
-  list. The arrows change that order.
-- **Use** makes an account the one new sessions run on. A pin marks an account you chose by hand while
-  rotation is on.
-- **Sign in** signs an account in again, **New key** replaces the key an account keeps, and
-  **Fallback** lets a Claude long-lived token stand in for the claude.ai account of the same
-  subscription.
-- Every 5 minutes the app runs each tool's rotation check, and every 4 hours it refreshes the sign-ins.
+- **+** adds an account.
+- **Rotation** moves to the next account with room when the one in use runs out. The arrows change the order.
+- **Use** makes an account the one new sessions run on.
+- **Sign in** signs an account in again, **New key** replaces a key, and **Fallback** lets a Claude long-lived token
+  stand in for the claude.ai account of the same subscription.
 
-Below the agents, **Git identity** sets the name and email of every commit the agents make, and
-**SSH key** makes the key they use for Git over SSH. **Add to GitHub** puts it on your account.
+Below the agents, **Git identity** sets the name and email on the changes the agents save, and **SSH key** shows their
+key for Git.
 
-## Resources
+**Remote control** lets you reach your agents from the maker's own app: claude.ai and the Claude app, the ChatGPT
+app, or antigravity.google.com. It starts by itself after you sign an agent in. For Codex, you also add your machine
+in the ChatGPT app with the pairing code from the **Agent** page. Those sessions go through that maker's servers, and
+**anybody who can get into your account there can reach your agents**, and through them your house. Use a strong
+password and a second step to sign in there.
 
-- **My house**: whether it exists, is private and is saved, when GitHub last got it, how many passwords it keeps,
-  when the house was last read, and what is wrong. **Make it now** makes it, or connects the one your account has.
-  **Save now** saves it, and **Read the house again** reads Home Assistant into it. In the terminal it is
-  `ai-manager house status`.
-- **GitHub token**: kept in the app's credential stash. Once the app has started, the field in **Configuration** only
-  says that it is stored, so nothing that looks at the app can read it. Change it here or there. AI Manager keeps your
-  `my-house` and your skills with it, git pushes with it from the terminal, and the github server uses it. Make a
-  classic token at https://github.com/settings/tokens/new with the `repo` scope, and `admin:public_key` if AI Manager
-  may add its SSH key to your account. A fine-grained token works too: give it all repositories, with Administration
-  and Contents set to read and write, and Git SSH keys for the SSH key.
-- **Skills from GitHub**: each repository you add is checked out in `/data/claude/skills/<name>` and read by the
-  three agents as a skill. A repository named like `lights-skill` gives the skill `lights`. Its top folder needs a
-  `SKILL.md`. When you remove one, a checkout with work of its own moves to `/data/workspace/.previous/skills/`.
+An account signed in with an **API key** or a gateway key never has remote control. Neither has a Claude long-lived
+token. To do without it, sign your agents in with such an account only.
 
-AI Manager saves and fetches every hour. It never pulls over your changes: a skill with changes or commits of its
-own is left as it is, and the page says so.
+## Tools of the agents
 
-## Instructions
+The tools an agent uses are called **MCP servers**. A new install starts the ones that need no key, sign-in or
+subscription of another company, as many as the machine's memory allows. The most important come first: Home
+Assistant, the two kinds of memory, tasks, reading web pages and web search are always on. The **MCP** page says which
+were left off for the memory's sake, and one click turns them on. Tools that need a key or a sign-in, such as Brave
+Search, Google Maps, Microsoft 365 or Spotify, wait until you add yours.
 
-Each agent reads an AGENTS.md that AI Manager builds from its rules for the servers that are on. Your own
-instructions go in the Home folder's `AGENTS.md`, and facts about your house in `my-house`.
+- A switch turns a tool on or off for all agents. **Apply** makes it happen, **Discard** forgets it.
+- A tool that needs a key waits for it. Its key button says where to get the key. **Forget** takes a saved one away.
+- The **i** of a tool says what it is for and what it installs, with its log and a restart button.
+- The keys are stored encrypted in the app's data. The eye beside a saved key shows it.
+
+**GenieACS** manages routers and access points that speak TR-069. It only matters if you manage such devices with
+it. It runs by itself wherever the processor allows it: a PC or virtual machine with AVX, not a Raspberry Pi. Where it
+cannot run, AI Manager says why. Its web page asks for `admin` / `admin` until you change it, and its ports are closed
+until you open them.
+
+Your own instructions for the agents go in `my-house`.
+
+## Automations that ask an agent
+
+An automation or a script can ask an agent and use the answer in its next step.
+
+1. In AI Manager, open **Automations** and switch it on. This adds the action **Ask AI Manager** and two blueprints to
+   your Home Assistant.
+2. In an automation, add the action **Ask AI Manager**, write your question and give a response variable a name.
+
+```yaml
+actions:
+  - action: script.ask_ai_manager
+    data:
+      prompt: The dishwasher stopped in the middle of its programme. Look at its history and say why, in two sentences.
+    response_variable: reply
+  - action: notify.mobile_app_phone
+    data:
+      message: "{{ reply.answer }}"
+```
+
+The two blueprints are **When something goes wrong, ask why** and **Ask at a fixed time**.
+
+- An automation may **only look** unless you allow more on the **Automations** page. Such a run reads your house and
+  searches the web. It changes nothing, and it opens no web address, so that a text from outside, such as the subject
+  of a mail, cannot make it send something to a stranger.
+- Only an administrator, or an automation, can use it.
+- Two run at once and the rest wait. There is a limit of runs in an hour, and a time limit for each.
+- The page lists the last runs, with what was asked and how it ended.
+- Each run uses your plan or key.
+
+Don't use it for what a plain automation can do, for what must happen at once, or where a wrong answer could hurt
+somebody. It needs version 0.8.0 of the app or newer.
+
+## The ports
+
+Home Assistant reaches the page and the terminal with your login. **Two ports are also open on your home network after
+an install, and neither asks for a password.** Anyone on your network can use them, a guest or a cheap gadget included.
+
+- **The admin page**, on port 8765: `https://<your Home Assistant>:8765/`. Somebody there can read your saved keys and
+  change what your agents do. The app makes its own certificate, so the browser asks once whether to trust it. The
+  terminal is never on this port.
+- **Yep Anywhere**, on port 3401: your agents' sessions in a browser or on a phone. Somebody there can use your agents,
+  and through them change anything in your Home Assistant.
+
+**To close a port**, open **Settings > Apps > AI Manager**, go to the **Configuration** tab, and under **Network**
+clear the port's field. Save and restart the app.
+
+The MCP servers and GenieACS each have a port of their own. Those are closed until you set one, under **Show disabled
+ports**. They ask for no password either.
+
+Never forward any of these ports from your router to the internet.
+
+## Resources and skills
+
+- **My house**: its state, with **Save now** and **Read the house again**.
+- **GitHub token**: change it here or in the app's **Configuration**.
+- **Skills from GitHub**: each repository you add becomes a skill that all agents read. Its top folder needs a
+  `SKILL.md`. When you remove one that has work of its own, it moves to `/data/workspace/.previous/skills/`.
+
+AI Manager never pulls over your changes: a skill with changes of its own stays as it is, and the page says so.
+
+## The Home folder
+
+The agents work in the **Home folder**, `/data/workspace/homeassistant`, where the terminal opens. It holds
+`AGENTS.md`, which tells the agents how to work there, `scratchpad/` for the files of one job, and `my-house/`.
+
+## Updates
+
+Two things update.
+
+- **The app**, through Home Assistant's app updates. Home Assistant downloads a ready-made image.
+- **AI Manager inside it**, with the agents and their tools. It looks for a new version by itself. On the **Update**
+  page you choose **Tested updates** (the normal choice), **Newest**, for people who help to test, or **Off**.
+  **Update now** does it at once. When a new version does not work, AI Manager goes back to the one before.
+
+A new version of AI Manager that needs a newer app waits until you update the app, and the page says so.
+
+## Backup and restore
+
+**Home Assistant's backups** include the app's data: accounts and sign-ins, keys, settings, `my-house` with its key,
+your skills and files. Programs that AI Manager can install again are left out. The first start after a restore
+installs them and takes some minutes.
+
+**The Backup and Restore page** of AI Manager moves it to another install as one sealed file. The file holds the
+sign-ins of the agents, the data and memories of the tools and the saved keys.
+
+1. Under **Unattended backups**, choose how often. The first time it makes the backup key and shows a **recovery
+   code**. Keep that code somewhere safe: it is shown only once.
+2. Press **Backup** to make a file now and download it. Automatic ones stay in the app's data, the last 7.
+3. On the other install, press **Restore**, choose the file and type the recovery code. You pick what to take.
+
+A file in the app's data is lost when you remove the app. Download a copy.
 
 ## What the app can reach
 
-The app has the rights of a full workstation inside Home Assistant, so its agents have them too:
+The app has wide rights inside Home Assistant, and so have its agents:
 
 - Your Home Assistant configuration at `/homeassistant`, read and write.
 - Its own folder at `/config`, and the folders of every app at `/app_configs`.
 - `/share`, `/media`, `/backup` and the local apps folder at `/local_apps`, read and write.
 - `/ssl`, read only.
-- Home Assistant's API, and the Supervisor's API with the manager role: it can install, start, stop
-  and update apps. The servers that need it get the app's token. The terminal doesn't, so an agent
-  can't send it anywhere by mistake.
-- The admin port and Yep Anywhere's port on your network, open to anyone on it.
+- Home Assistant's API, and the Supervisor's API with the manager role: it can install, start, stop and update apps.
 
-With full access an agent changes anything in that list without asking, other apps and your backups
-included.
+The operating system underneath is closed to it until you open it: see the next section.
 
-The operating system underneath is closed to it, until you open it: see the next section.
-
-The image carries a toolbox for network and media work: `tcpdump`, `tshark`, `termshark`, `nmap`, `masscan`,
-`arp-scan`, `mtr`, `bmon`, `iptraf-ng`, `iperf3`, `speedtest-cli`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`,
-ImageMagick, `sqlite3`, `shellcheck`, `bat`, `fd` and more. Some of them need `sudo`.
+The app carries tools for network and media work: `tcpdump`, `tshark`, `nmap`, `masscan`, `arp-scan`, `mtr`,
+`iperf3`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`, ImageMagick, `sqlite3`, `shellcheck` and more. Some need
+`sudo`.
 
 You can add programs of your own, in the terminal or by asking an agent. They stay:
 
-- `sudo apt-get install` for a Debian package. Home Assistant makes the app's container anew at every start, so
-  AI Manager installs it again shortly after. `sudo apt-get remove` ends that, `ai-manager app programs` lists
-  what is kept, and Home Assistant tells you about one that did not come back.
-- `npm install -g`, `uv tool install` and `go install` for a program from npm, PyPI or Go. It is in `~/.local/bin`
-  and lasts like your other files.
-
-This needs AI Manager of 23 December 2026 or newer. It updates itself, and keeps the Debian packages you install
-from the next start of the app after that update.
+- `sudo apt-get install` for a Debian package. Home Assistant makes the app's container new at every start, so
+  AI Manager installs it again shortly after. `sudo apt-get remove` ends that, `ai-manager app programs` lists what
+  is kept, and Home Assistant tells you about one that did not come back.
+- `npm install -g`, `uv tool install` and `go install` for a program from npm, PyPI or Go. It lasts like your other
+  files.
 
 ## Root access: the system's shell
 
 In the app's own container the agents can be root, with `sudo`. The operating system under it is closed to them:
-Docker, the system's services, the kernel's settings and the system files. Most jobs don't need those, because
-settings, disks, the network, logs, updates and backups go through Home Assistant. Some do: seeing and clearing what
-Docker keeps, restarting a service of the system, adding a kernel module or a udev rule, or reading temperatures.
+Docker, the system's services, the kernel's settings and the system files. Most jobs don't need those. Some do:
+seeing and clearing what Docker keeps, restarting a service of the system, adding a kernel module or a udev rule, or
+reading temperatures.
 
 To let the agents in:
 
@@ -211,65 +345,50 @@ Before you turn it off, know this:
 - **It is root on the machine that runs your house.** An agent can then read every file on it, stop Home Assistant or
   erase the disk. Their instructions tell the agents to ask you before they change something there. That is an
   instruction, not a lock. Keep a backup somewhere else.
-- **Whoever can talk to your agents has it too.** The terminal needs a login to Home Assistant. Yep Anywhere's port
-  does not: anyone on your network can use it. Clear that port in the app's **Network** section if you don't want that.
+- **Whoever can talk to your agents has it too.** That includes anyone on your network while the port of Yep
+  Anywhere is open.
 - **Only a person can turn the switch.** Home Assistant refuses an app that tries to turn its own.
 - **Home Assistant warns about it.** While the switch is off, the app's page says "Protection mode disabled!". The
   app's security rating is 1, the lowest, even while the switch is on, because the app is able to ask for this.
 
 How it works: with Protection mode off, Home Assistant gives the app access to Docker. For each command, AI Manager
-starts a small container of its own image that steps into the system, runs the command and is gone again. It makes no
-key and no password.
+starts a small container that steps into the system, runs the command and is gone again. It makes no key and no
+password.
 
-A key is the other way in. It also works from your own computer, and with the switch left on. Ask an agent how to
-reach the operating system by SSH.
+## Stopping and removing
 
-## Updates
+**To stop it**, open **Settings > Apps > AI Manager** and press **Stop**. No agent runs, and automations that ask one
+get no answer.
 
-AI Manager has three things that update.
+**To remove it**:
 
-- **The app** comes with Home Assistant's app updates. It holds the system packages, the services, the
-  terminal, and a bundle of AI Manager to start with.
-- **AI Manager**, the application, is a git checkout in `/data/app/ai-manager`. It fetches its repository
-  on GitHub with the app's token every two hours and moves to the new commit only when it is ahead and
-  the image can run it. The Update page shows it.
-- **The agents** and the tools AI Manager installs (Node.js, uv, the servers) update with it.
+1. Switch **Automations** off in AI Manager. This takes away the action and blueprints it added.
+2. If you want to keep your passwords readable, export the key, as under **my-house**. **The key is deleted with the
+   app.**
+3. Press **Uninstall**. Home Assistant deletes the app's data: accounts, keys, settings and files.
 
-A commit that needs a newer app waits until the app itself is updated, and the Update page says so. When an
-app update brings a commit the checkout does not have, and the checkout has no unsaved changes, it moves
-forward to it.
+What stays, for you to remove if you want:
 
-The only options of the app's Configuration screen are the GitHub token and the log level.
-Everything else is on the admin page.
-
-## Moving from an older version
-
-The first start of 0.5 removes what 0.4 kept in the app's data and the new application does not use. Your sign-ins
-stay. The Claude Code folder moves to `/data/claude`, which `~/.claude` links to.
-
-From 0.6 the Home folder is a plain folder and the Home folder option is gone. Your old Home folder moves to
-`/data/workspace/.previous/`. Skills that its `ai-manager.yaml` named are removed; a checkout with work of its own
-moves to `/data/workspace/.previous/skills/`. AI Manager brings its own skills, and your facts go in `my-house`.
-
-## Backups
-
-Home Assistant's backups include the app's data: the credential stash, the accounts and sign-ins, the
-agents' settings, the servers' data, the Home folder with `my-house` and its key, and your skill checkouts.
-Installed programs, caches and logs are left out, because the app installs them again. A program you put into the
-agents' home yourself is kept. The first start after a restore installs what was left out and takes some minutes,
-as the very first start did.
+- the `my-house` repository on GitHub
+- the SSH key named **AI Manager** under **Settings > SSH and GPG keys** on GitHub, and the token under
+  **Settings > Developer settings**
+- what the agents changed in Home Assistant, such as automations and dashboards
+- Home Assistant backups that include the app
+- the sign-ins and connected apps in your accounts at the makers
 
 ## Problems
 
-- **A server stays on Starting**: its install hasn't finished, or failed. Its **i** shows the message
-  and its log.
-- **A server waits for a key**: its key button says which key and where to get it.
-- **My house needs a look**: the Resources page says what is wrong. An agent can fix it with you.
-- **An agent says it can't find a server**: start a new agent session. Agents read their servers
-  when they start.
-- **A skill shows "Not pulled"**: its checkout has changes or commits of its own. Commit and push
-  them from the terminal, and the next pull moves it forward.
-- **The admin port doesn't answer**: check that the port is set in the app's **Network** section and
-  that nothing else on the machine uses it.
-- **An agent says the system's shell is closed**: Protection mode is on, or the app was not restarted after you turned
-  it off. See **Root access**.
+- **The machine runs short of memory**: turn heavy tools off on the **MCP** page, such as the browsers and reading
+  text in pictures.
+- **The app does not start**: the GitHub token is missing. Paste it into **Configuration**.
+- **A tool stays on Starting**: its install has not finished, or failed. Its **i** shows the message and the log.
+- **A tool waits for a key**: its key button says which one and where to get it.
+- **My house needs a look**: the **Resources** page says what is wrong.
+- **An agent can't find a tool**: start a new session. Agents read their tools when they start.
+- **A skill shows "Not pulled"**: it has changes of its own. Save and push them from the terminal.
+- **The admin port does not answer**: check that the port is set under **Network** and that you restarted the app.
+- **An agent says the system's shell is closed**: Protection mode is on, or the app was not restarted. See **Root
+  access**.
+
+The app's **Log** tab shows what it does. To report a problem, open an issue at
+`https://github.com/Vecchete/ha-ai-manager/issues`.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The terminal, with the options the Claude add-on's had. It listens on a Unix socket that only nginx reaches, and it
+# The terminal. It listens on a Unix socket that only nginx reaches, and it
 # runs without the container's environment, so the Supervisor token stays out of the agents' shells. Its command,
 # `ai-manager terminal`, becomes the agent user and joins the one tmux session every tab shares, opening in the
 # Home folder.

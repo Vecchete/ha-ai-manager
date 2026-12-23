@@ -2,80 +2,94 @@
 
 # AI Manager for Home Assistant
 
-AI Manager is a Home Assistant app (add-on) that runs coding agents next to your Home Assistant.
-It installs Claude Code, Codex and Antigravity, gives them MCP servers to work with, writes their
-instructions, keeps their accounts, and puts all of it behind a terminal and an admin page in the
-Home Assistant sidebar.
+AI Manager puts an AI agent to work on your Home Assistant. You ask in your own words, and the agent looks at your
+house and does the job. It runs **Claude Code**, **Codex** and **Antigravity** as a Home Assistant app, with your own
+account, behind a terminal and a settings page in the sidebar.
 
-Everything is set on the admin page: which servers run, their keys, the accounts, your GitHub token
-and your own repositories. AI Manager runs as an app on Home Assistant OS, nothing else. The app's Configuration
-screen keeps only the GitHub token and the log level.
+Five things to ask it:
+
+1. "Which devices in my house are not answering, and why?"
+2. "Make an automation that turns on the hall light when the door opens at night. Show it to me before you save it."
+3. "My electricity use went up this month. What is using it?"
+4. "Back up Home Assistant, then tell me what could break if I update it now."
+5. "Make me a simple dashboard for the tablet in the kitchen."
+
+## What you need
+
+- **Home Assistant OS** with Home Assistant 2026.12 or newer, on a 64-bit machine: a Raspberry Pi 4 or 5, a mini PC
+  or a virtual machine.
+- On a PC or a virtual machine, a processor with **AVX**. A virtual machine needs the processor type of its host.
+- **Memory**: 4 GB works, without the heaviest tools: the browsers, reading text in pictures and Serena, which is for
+  code. 8 GB is recommended and gets everything. At rest, a machine with 4 GB then uses about 2.2 GB, Home Assistant
+  included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
+- **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
+- **Internet**, a free **GitHub account**, and a paid plan or an API key of **Claude**, **ChatGPT** or **Google**.
+
+## What it costs, what it may do, what leaves your house
+
+AI Manager costs nothing. The maker of the agent charges what it charges.
+
+The agents can do **everything an administrator can, without asking first**. Protection mode, closing the network
+ports and a backup are how you keep it from more.
+
+**Remote control** starts by itself after you sign an agent in: you can reach your agents from the maker's own app,
+the sessions go through that maker's servers, and anybody who can get into your account there reaches them. An account
+signed in with an API key never has it. **GenieACS**, which only matters if you manage routers or access points with
+it, also runs by itself where the processor allows it.
+
+**Two ports are open on your home network, without a password.** Anyone on your network can use the admin page (port
+8765), read your saved keys and change what your agents do. Anyone can use your agents in Yep Anywhere (port 3401) and
+through them change anything in your Home Assistant. To close one, clear it under **Network** in the app's
+**Configuration** tab, save and restart the app.
+
+What you type and what the agent reads while it works goes to the maker of the agent. Your private repository goes to
+GitHub. [The documentation](ai_manager/DOCS.md#what-leaves-your-house) lists all of it.
+
+## Install
+
+[![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
+
+1. Press the button, or add `https://github.com/Vecchete/ha-ai-manager` in **Settings > Apps > App store >
+   Repositories**.
+2. Install **AI Manager**.
+3. Make a GitHub token and paste it into the app's **Configuration** tab. AI Manager does not start without it. With
+   it, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place for what it
+   knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key that never
+   leaves your machine.
+   [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
+   fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
+   the agents' SSH key.
+4. Start the app and open it. Then add an account to an agent under **Admin**, **Agent**, and open **Terminal**.
+
+[DOCS.md](ai_manager/DOCS.md) has the four steps for the token, the first hour, the ports, backups, how to remove it
+and what to do when something is wrong.
 
 ## Two projects
 
 | Project | What it is | How it updates |
 |---|---|---|
-| **AI Manager** (this repository) | The container: the image, the system packages and tools, the services, the terminal, and the screen in Home Assistant | Home Assistant's app updates |
-| **[AI Manager Service](https://github.com/Vecchete/ai-manager-service)** | The application: agents, accounts, MCP servers, the credential stash, your repositories, instructions and the admin page | Itself, from its repository, once a day by default |
+| **AI Manager** (this repository) | The app: the image, the services, the terminal and the screen in Home Assistant | Home Assistant's app updates |
+| **[AI Manager Service](https://github.com/Vecchete/ai-manager-service)** | What runs in it: agents, accounts, tools, instructions and the settings page | By itself, from its repository |
 
-The app bundles a git bundle of the service. At the first start the boot step clones it into
-`/data/app/ai-manager`, which then follows its repository on GitHub with the app's token. A commit that needs
-more than the image offers (`container-contract`) waits until the app is updated. So a fix reaches every
-install without a new image.
-
-## What you get
-
-- **Claude Code, Codex and Antigravity**, installed on first start, updated every day, and run with
-  full access as the user `agent`, since Claude Code refuses full access as root.
-- **Accounts per agent**, added and rotated through
-  [claude-switch](https://github.com/Vecchete/claude-switch),
-  [codex-switch](https://github.com/Vecchete/codex-switch) and
-  [agy-switch](https://github.com/Vecchete/agy-switch). When one account runs out, the next one
-  with room takes over on its own.
-- **29 MCP servers**, the ones of the Claude add-on, one definition file each, so adding or removing a
-  server is adding or removing a file. Each runs once for every agent.
-  The ones that need a key wait for it, and the page says where to get it.
-- **A credential stash**, encrypted in the app's data, written only by the admin page.
-- **Your house's record**: `my-house`, one private repository of yours, keeps what is true about your house and
-  its passwords, encrypted. Skills from your GitHub account are loaded by every agent.
-- **A Home folder** where the agents work and the terminal opens: a plain folder AI Manager makes.
-- **One AGENTS.md per agent**, with what each server is for. Blocks can depend on the servers that
-  are on, so the text never mentions a tool the agent doesn't have.
-- **A screen in Home Assistant** with two tabs: **Terminal**, the one of the Claude add-on, and
-  **Admin** with MCP, Agent, Resources, Performance, Update and About.
-- **The admin page on its own port**, over HTTPS and without the terminal, for the other machines of
-  your home.
-- **Root access when you allow it**: Home Assistant's own switch, **Protection mode**, opens the operating system's
-  shell to the agents. It is closed until you turn that switch off.
-- **A workstation's toolbox** in the image: network capture and scanning, DNS, SNMP and MQTT. The
-  runtimes and the tools of the servers are installed and kept up to date by AI Manager itself.
-
-[DOCS.md](ai_manager/DOCS.md) explains every page, file and key.
-
-## Install
-
-On Home Assistant OS, add `https://github.com/Vecchete/ha-ai-manager` in
-**Settings > Apps > App store > Repositories**, install **AI Manager**, start it and open it in the sidebar. Then
-add your GitHub token under **Resources**. [DOCS.md](ai_manager/DOCS.md) has the first steps.
+The image carries a copy of the service. The first start puts it in `/data/app/ai-manager`, which then follows its
+repository. A version that needs more than the image offers (`container-contract`) waits for an app update.
 
 ## Development
 
 ```sh
 python3 -m pytest              # needs PyYAML and git, and fetches nothing
 docker build -t ai-manager ai_manager   # takes the service from GitHub, or from ai_manager/service.bundle
+tests/smoke_image.sh ai-manager "$(git ls-remote https://github.com/Vecchete/ai-manager-service.git refs/heads/main | cut -f1)" amd64
 ```
 
-`AIM_SERVICE_DIR=/path/to/ai-manager-service python3 -m pytest` also checks the app against a local checkout
-of the service: its ports and its container contract. The bundle is made from the service's `main`.
+`AIM_SERVICE_DIR=/path/to/ai-manager-service python3 -m pytest` also checks the app against a local checkout of the
+service: its ports and its container contract.
 
-`art/` holds the logo and the icon as SVG. `icon.png` and `logo.png` in `ai_manager/` are rendered from
-them with `rsvg-convert` and the SN Pro font.
+A release is a push to the branch `release`. The workflow tests, builds both images, starts each, publishes them to
+`ghcr.io/vecchete/ai-manager` and only then moves `main` to the release.
 
-## Not there yet
-
-- Exporting and importing the stash, the sign-ins and the memories as one file.
-- Reaching the MCP servers from other machines on the network.
-- A welcome tour.
+`art/` holds the logo and the icon as SVG. `icon.png` and `logo.png` in `ai_manager/` are rendered from them with
+`rsvg-convert` and the SN Pro font.
 
 ## License
 
