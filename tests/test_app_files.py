@@ -26,7 +26,7 @@ def test_required_keys_and_versions():
     for key in ("name", "version", "slug", "description", "arch"):
         assert CONFIG[key]
     assert CONFIG["init"] is False
-    assert "image" not in CONFIG
+    assert CONFIG["image"] == "ghcr.io/vecchete/ai-manager"
     changelog = (APP / "CHANGELOG.md").read_text(encoding="utf-8")
     # the newest entry, on top, is this version's
     assert re.search(r"^## (\S+)$", changelog, re.M).group(1) == CONFIG["version"]

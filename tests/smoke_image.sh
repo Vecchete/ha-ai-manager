@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Starts a built image as a new install, without a Supervisor, and checks it. Needs Docker and internet access, and
+# takes some minutes: the first start downloads the agents and their tools.
+#
+#   tests/smoke_image.sh IMAGE ENGINE_COMMIT amd64|aarch64
+#
+# Every container, network and volume it makes starts with "aim-smoke" and is removed at the end.
+set -euo pipefail
+
+image=$1 engine=$2 arch=$3
+name=aim-smoke
+home=/data/home
+log=$home/.local/share/ai-manager/logs/ai-manager-update.log
+
+clean() {
+    docker rm -f "$name" "$name-bare" >/dev/null 2>&1 || true
+    docker network rm "$name-ingress" >/dev/null 2>&1 || true
+    docker volume rm "$name-data" "$name-bare-data" >/dev/null 2>&1 || true
+}
+finish() {
+    status=$?
+    [ "$status" -eq 0 ] || docker logs "$name" 2>&1 | tail -80
+    clean
+    exit "$status"
+}
+trap finish EXIT
+clean
+
+fail() {
+    echo "smoke: $*" >&2
+    exit 1
+}
+step() { echo "smoke: $*"; }
+
+# Waits up to $1 seconds for the rest of the line to succeed.
+until_true() {
+    local end=$((SECONDS + $1))
+    shift
+    until "$@"; do
+        [ "$SECONDS" -lt "$end" ] || fail "gave up waiting for: $*"
+        sleep 5
+    done
+}
+logged() { docker logs "$1" 2>&1 | grep -qF "$2"; }
+inside() { docker exec "$name" "$@"; }
+agent() { inside runuser -u agent -- env HOME="$home" PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" "$@"; }
+answers() { inside curl -sk -o /dev/null --max-time 5 "$1"; }
+
+step "what the image holds"
+bundled=$(docker run --rm --entrypoint git "$image" bundle list-heads /usr/lib/ai-manager/service.bundle | cut -d' ' -f1)
+[ "$bundled" = "$engine" ] || fail "the image carries the engine $bundled, not $engine"
+docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; chromium --version; nginx -v; tshark --version >/dev/null'
+
+step "a first start, on an ordinary network"
+docker run -d -i --name "$name" -e TZ=Pacific/Auckland -v "$name-data:/data" "$image" >/dev/null
+until_true 1500 logged "$name" "update ended (rc="
+logged "$name" "update ended (rc=0)" || fail "the first update failed"
+if inside grep -E 'WARNING:.*(fail|download)|\.\.\. failed' "$log"; then
+    fail "the first update reports a failure"
+fi
+
+step "the programs of a new install"
+for tool in claude codex agy; do
+    agent "$home/.local/bin/$tool" --version
+done
+# A new install runs every server that needs no key, sign-in or subscription of another company, as far as the
+# machine's memory allows. This needs a machine with 8 GB or more, which gets them all.
+# These are the ports of those that run here: crawl4ai, fetch, memory, sequential-thinking, memory-bank, duckduckgo,
+# code-index, paddleocr, playwright, ripgrep, serena, pandoc, echarts, tasks, backup, basic-memory and wireshark.
+# Not the Home Assistant server, which has no Home Assistant to talk to.
+for port in 8110 8120 8140 8160 8170 8180 8200 8210 8220 8230 8240 8310 8320 8350 8360 8370 8410; do
+    until_true 300 answers "http://127.0.0.1:$port/"
+done
+
+step "GenieACS, where the processor allows it"
+# How often the logs, the app's and AI Manager's own, say why it does not run.
+whys() {
+    { docker logs "$name" 2>&1; inside sh -c "cat $home/.local/share/ai-manager/logs/*.log" 2>/dev/null; } |
+        grep -c "GenieACS stays off" || true
+}
+if [ "$arch" = amd64 ]; then
+    agent "$home/.local/share/ai-manager/runtimes/mongodb/bin/mongod" --version
+    # Its database, API, device server, file server and web interface.
+    for port in 27017 7557 7547 7567 3001; do
+        until_true 600 answers "http://127.0.0.1:$port/"
+    done
+    until_true 60 answers https://127.0.0.1:3000/
+else
+    status=$(agent /data/app/ai-manager/ai-manager acs status) || true
+    grep -q "GenieACS stays off" <<<"$status" || fail "nothing says why GenieACS does not run"
+    said=$(whys)
+    # Longer than the pause between two starts of a part that cannot run.
+    sleep 330
+    [ "$(whys)" = "$said" ] || fail "GenieACS is being started again and again"
+    inside test ! -e "$home/.local/share/ai-manager/runtimes/mongodb" || fail "MongoDB was downloaded"
+fi
+
+step "the time zone reaches the service"
+# shellcheck disable=SC2016 # the shell inside the container expands these
+inside sh -c 'for p in /proc/[0-9]*; do grep -q "system.service.run" $p/cmdline 2>/dev/null &&
+    tr "\0" "\n" < $p/environ | grep -qx TZ=Pacific/Auckland && exit 0; done; exit 1' || fail "the service has no TZ"
+
+step "the two ports a new install publishes answer"
+until_true 60 answers https://127.0.0.1:8443/health
+until_true 120 answers https://127.0.0.1:3400/health
+
+step "Home Assistant's address gets into the page, any other does not"
+docker network create --subnet 172.30.32.0/23 "$name-ingress" >/dev/null
+docker network connect --ip 172.30.33.10 "$name-ingress" "$name"
+docker run --rm --network "$name-ingress" --ip 172.30.32.2 --entrypoint curl "$image" -fsS -o /dev/null http://172.30.33.10:8099/health
+code=$(docker run --rm --network "$name-ingress" --ip 172.30.32.3 --entrypoint curl "$image" -s -o /dev/null -w '%{http_code}' http://172.30.33.10:8099/health)
+[ "$code" = 403 ] || fail "another address got $code from the page"
+
+step "what is sent to standard input arrives"
+printf '\n' | timeout -s KILL 10 docker attach --sig-proxy=false "$name" >/dev/null 2>&1 || true
+until_true 30 logged "$name" "[ai-manager ask] dropped an empty line"
+
+step "it stops"
+started=$SECONDS
+docker stop -t 60 "$name" >/dev/null
+[ $((SECONDS - started)) -lt 30 ] || fail "stopping took $((SECONDS - started)) seconds"
+
+step "it starts without any standard input, and stays"
+docker run -d --name "$name-bare" -v "$name-bare-data:/data" "$image" >/dev/null
+until_true 900 docker exec "$name-bare" pgrep -f aim_stdin.py
+sleep 10
+[ "$(docker inspect -f '{{.State.Running}}' "$name-bare")" = true ] || fail "the container stopped by itself"
+
+step "passed ($arch)"

@@ -1,0 +1,147 @@
+# A release is a push to the branch `release`. The images are tested and published first, and only then does `main`,
+# which Home Assistant reads, move to it: `main` never names a version that has no image. A pull request builds and
+# starts the images without publishing anything.
+name: Release
+on:
+  push: {branches: [release]}
+  pull_request: {branches: [main, release]}
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: "release-${{ github.ref }}", cancel-in-progress: false}
+env:
+  ARCHITECTURES: '["amd64", "aarch64"]'
+  IMAGE_NAME: ai-manager
+  # Lower case: the actions would take the owner's name as it is written.
+  REGISTRY_PREFIX: ghcr.io/vecchete
+  ENGINE_REPOSITORY: https://github.com/Vecchete/ai-manager-service.git
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: read}
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      engine: ${{ steps.info.outputs.engine }}
+      publish: ${{ steps.info.outputs.publish }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {fetch-depth: 0}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - name: The version and the engine to put in it
+        id: info
+        env:
+          PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/release' }}
+        run: |
+          version=$(sed -n 's/^version: *"\(.*\)"/\1/p' ai_manager/config.yaml)
+          test -n "$version"
+          # One commit for both architectures: the tested one when there is such a branch.
+          engine=$(git ls-remote "$ENGINE_REPOSITORY" refs/heads/stable | cut -f1)
+          [ -n "$engine" ] || engine=$(git ls-remote "$ENGINE_REPOSITORY" refs/heads/main | cut -f1)
+          test -n "$engine"
+          ref="$REGISTRY_PREFIX/$IMAGE_NAME:$version"
+          # A version is never published twice: a changed image needs a new number.
+          if [ "$PUBLISH" = true ] && found=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}' 2>/dev/null); then
+            built=$(jq -r '."linux/amd64".config.Labels."org.opencontainers.image.revision"' <<<"$found")
+            git diff --quiet "$built" HEAD -- ai_manager/Dockerfile ai_manager/rootfs ||
+              { echo "::error::$version is already published from other files. Raise the version."; exit 1; }
+          fi
+          { echo "version=$version"; echo "engine=$engine"; echo "publish=$PUBLISH"; } >> "$GITHUB_OUTPUT"
+      - id: matrix
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@7412f0023ea9b6e58e8bb5059f1660f51376f49a # 2026.09.0
+        with:
+          architectures: ${{ env.ARCHITECTURES }}
+          image-name: ${{ env.IMAGE_NAME }}
+          registry-prefix: ${{ env.REGISTRY_PREFIX }}
+
+  test:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {repository: Vecchete/ai-manager-service, ref: "${{ needs.prepare.outputs.engine }}", path: engine}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with: {python-version: "3.13"}
+      - run: pip install pytest PyYAML
+      - run: python -m pytest tests
+        env: {AIM_SERVICE_DIR: "${{ github.workspace }}/engine"}
+
+  build:
+    needs: [prepare, test]
+    runs-on: ${{ matrix.os }}
+    permissions: {contents: read, packages: write, id-token: write}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # A first start downloads several GB, more than a hosted runner has to spare beside its own tools.
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - name: Bundle the engine at the chosen commit
+        env: {ENGINE: "${{ needs.prepare.outputs.engine }}"}
+        run: |
+          git clone --quiet --bare "$ENGINE_REPOSITORY" "$RUNNER_TEMP/engine"
+          git -C "$RUNNER_TEMP/engine" update-ref refs/heads/main "$ENGINE"
+          git -C "$RUNNER_TEMP/engine" bundle create "$GITHUB_WORKSPACE/ai_manager/service.bundle" main
+      - id: build
+        uses: home-assistant/builder/actions/build-image@7412f0023ea9b6e58e8bb5059f1660f51376f49a # 2026.09.0
+        with:
+          arch: ${{ matrix.arch }}
+          context: ./ai_manager
+          image: ${{ matrix.image }}
+          image-tags: candidate-${{ github.sha }}
+          version: ${{ needs.prepare.outputs.version }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            io.ai-manager.engine-revision=${{ needs.prepare.outputs.engine }}
+          cache-gha: "false"
+          push: ${{ needs.prepare.outputs.publish }}
+          load: ${{ needs.prepare.outputs.publish != 'true' }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start the image and check it
+        env:
+          REF: ${{ needs.prepare.outputs.publish == 'true' && format('{0}@{1}', matrix.image, steps.build.outputs.digest) || format('{0}:candidate-{1}', matrix.image, github.sha) }}
+        run: tests/smoke_image.sh "$REF" "${{ needs.prepare.outputs.engine }}" "${{ matrix.arch }}"
+
+  manifest:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions: {packages: write, id-token: write}
+    steps:
+      - uses: home-assistant/builder/actions/publish-multi-arch-manifest@7412f0023ea9b6e58e8bb5059f1660f51376f49a # 2026.09.0
+        with:
+          architectures: ${{ env.ARCHITECTURES }}
+          image-name: ${{ env.IMAGE_NAME }}
+          registry-prefix: ${{ env.REGISTRY_PREFIX }}
+          image-tags: |
+            candidate-${{ github.sha }}
+            ${{ needs.prepare.outputs.version }}
+            latest
+          skip-existing: ${{ needs.prepare.outputs.version }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+  promote:
+    needs: [prepare, manifest]
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {fetch-depth: 0}
+      - name: Anybody can pull the version
+        env: {VERSION: "${{ needs.prepare.outputs.version }}"}
+        run: |
+          pull() {
+            token=$(curl -fsS "https://ghcr.io/token?scope=repository:vecchete/ai-manager:pull" | jq -r .token) &&
+              curl -fsS -o /dev/null -H "Authorization: Bearer $token" \
+                -H "Accept: application/vnd.oci.image.index.v1+json" \
+                "https://ghcr.io/v2/vecchete/ai-manager/manifests/$VERSION"
+          }
+          pull || { echo "::error::The image is published but not public: open https://github.com/users/Vecchete/packages/container/ai-manager/settings, press Change visibility, choose Public, then run this failed step again."; exit 1; }
+      - name: Move main to the release
+        # Fast-forward only. GitHub may refuse its own token a push that changes a workflow file.
+        run: |
+          git push origin HEAD:main || { echo "::error::main was not moved: run git push origin release:main yourself."; exit 1; }
