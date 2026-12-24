@@ -528,6 +528,61 @@ def test_the_boot_writes_the_key_folder_before_it_fetches(tmp_path, service, git
     assert git("remote", "get-url", "origin", cwd=boot.checkout) == github.address
 
 
+@pytest.fixture
+def asks_for_a_login(tmp_path, monkeypatch):
+    """GitHub over HTTPS as it answers a stranger: a server on this machine that asks for a login, and in the git
+    configuration of the boot's home a helper for its address that writes down that it was asked."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="GitHub"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}"
+    asked, helper = tmp_path / "helper-asked", tmp_path / "helper"
+    helper.write_text(f'#!/bin/sh\necho "$1" >> "{asked}"\n'
+                      '[ "$1" = get ] && printf "username=x\\npassword=made-up\\n"\nexit 0\n', encoding="utf-8")
+    helper.chmod(0o755)
+    home = tmp_path / "data" / "home"
+    home.mkdir(parents=True)
+    (home / ".gitconfig").write_text(f'[credential "{address}"]\n\thelper = {helper}\n', encoding="utf-8")
+    for name in ("GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME", "GIT_ASKPASS", "SSH_ASKPASS", "http_proxy", "HTTP_PROXY",
+                 "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LC_ALL", "C")
+    yield SimpleNamespace(address=f"{address}/engine.git", asked=asked)
+    server.shutdown()
+    server.server_close()
+
+
+def test_the_github_token_is_never_asked_for_to_clone_the_engine(tmp_path, service, asks_for_a_login):
+    boot = make_boot(tmp_path, service)
+    boot.service_https = asks_for_a_login.address
+    boot.app.mkdir(parents=True)
+    assert boot.prepare_checkout() == "no key"
+    assert not asks_for_a_login.asked.exists() and not boot.checkout.exists()
+
+
+def test_the_github_token_is_never_asked_for_to_fetch_the_engine(tmp_path, service, asks_for_a_login):
+    repo, first, second = service
+    old = make_boot(tmp_path, service)
+    old.app.mkdir(parents=True)
+    old.prepare_checkout()
+    # A checkout of an earlier version has no word about helpers in its own configuration.
+    subprocess.run([*GIT, "config", "--unset-all", "credential.helper"], cwd=old.checkout, check=False)
+    boot = make_boot(tmp_path, service, rev=commit(repo, 4, "third"))
+    boot.service_https = asks_for_a_login.address
+    assert boot.prepare_checkout() == "not fetched"
+    assert boot.image_fetch == "refused" and not asks_for_a_login.asked.exists()
+
+
 def refused_boot(tmp_path, service, github, key, says):
     """A new install whose engine GitHub does not give: the whole boot, with a Home Assistant that listens."""
     boot = make_boot(tmp_path, service)

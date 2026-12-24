@@ -465,7 +465,9 @@ class Boot:
         ssh = self.key_folder / "ssh"
         if ssh.is_file():
             return self.service_ssh, ["-c", f"core.sshCommand={ssh}"]
-        return self.service_https, []
+        # Else git asks the person's credential helper, which hands out their GitHub token. The empty value makes git
+        # forget every helper: only the AI Manager key opens the engine.
+        return self.service_https, ["-c", "credential.helper="]
 
     def reach(self, *args: str, cwd: Path | None = None) -> str | None:
         """A git command that talks to GitHub: None when it worked, else what git said."""
