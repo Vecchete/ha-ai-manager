@@ -62,7 +62,7 @@ def test_the_token_is_asked_for_with_the_same_rights_everywhere():
 #: What only a person can do, in the order that needs no second start. An installation without one of them is not like
 #: the others, so the pages ask for all.
 STEPS = [("https://github.com/Vecchete/ha-ai-manager",), ("Install **AI Manager**",),
-         ("GitHub token", "**Configuration** tab", "**Save**"),
+         ("**AI Manager key**", "GitHub token", "**Configuration** tab", "**Save**"),
          ("**Info** tab", "**Protection mode** off", "operating system", "needs no SSH"),
          ("**Auto update** and **Show in sidebar** on",), ("Press **Start**", "**Open Web UI**"),
          ("**Agent**", "add an account"),
@@ -104,8 +104,8 @@ def test_the_refusal_is_said_in_step_4_and_under_problems():
         step = " ".join(re.search(r"(?ms)^4\. (.+?)(?=^\S)", text).group(1).split())
         assert "AI Manager does not start while it is on." in step
     problems = " ".join(section("Problems").split())
-    for words in ("**The app stops right after its start**, or after an update to version 0.9.0: Protection mode is on",
-                  "**Info** tab",
+    for words in ("**The app stops right after its start**, or after an update: Protection mode is on",
+                  "AI Manager key", "The app's log says which", "**Info** tab",
                   "**Controls**", "Home Assistant names a port**", "Home Assistant itself refuses to start it"):
         assert words in problems, words
     root = " ".join(section("Root access: the system's shell").split())
@@ -155,6 +155,43 @@ def test_a_key_that_an_older_version_left_on_the_system_can_be_taken_off():
     for words in ("SSH key on the operating system", "older version",
                   "https://contributors.home-assistant.io/os/operating-system/debugging/#turn-it-off-again"):
         assert words in said, words
+
+
+ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key"
+
+
+@pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
+def test_the_key_is_named_among_what_somebody_needs(name):
+    said = " ".join(PAGES[name].split())
+    assert re.search(r"AI Manager key(\*\*|\]\([^)]*\)), sent to you personally", said)
+
+
+def test_where_the_key_comes_from_is_told_in_one_place():
+    """The messages of the app link to this heading of the README. Every other page does too, or names the section."""
+    told = " ".join(PAGES["README.md"].split("\n## The AI Manager key\n")[1].split("\n## ")[0].split())
+    for words in ("Lucas Vecchete makes one for each person", "sends it to them personally", "for one install",
+                  "not your GitHub account and not your house"):
+        assert words in told, words
+    assert [name for name, text in PAGES.items() if "Lucas" in text] == ["README.md"]
+    assert ABOUT_KEY in DOCS and ABOUT_KEY in PAGES["ai_manager/README.md"] and ABOUT_KEY in PAGES["ai_manager/CHANGELOG.md"]
+
+
+def test_the_documentation_says_what_the_key_missing_means_and_how_to_change_it():
+    key = " ".join(section("The AI Manager key").split())
+    for words in ("A new install does not start", "keeps working", "gets no updates", "**Update** page",
+                  "**Configuration** tab, press **Save** and restart the app"):
+        assert words in key, words
+    assert "**Home Assistant says that AI Manager gets no updates**" in section("Problems")
+
+
+def test_the_first_entry_of_the_changelog_says_first_what_to_do():
+    newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
+    assert newest.split(" ", 1)[1].startswith("**Your AI Manager keeps working. It gets its next updates only with")
+
+
+def test_the_private_repository_has_no_link():
+    assert "github.com/Vecchete/ai-manager-service)" not in PAGES["README.md"]
+    assert "private repository" in PAGES["README.md"].split("\n## Two projects\n")[1].split("\n## ")[0]
 
 
 def test_the_token_says_what_it_makes_and_what_its_end_means():

@@ -23,6 +23,7 @@ Five things to ask it:
   code. 8 GB is recommended and gets everything. At rest, a machine with 4 GB then uses about 2.2 GB, Home Assistant
   included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
+- An **AI Manager key**, sent to you personally. See [The AI Manager key](#the-ai-manager-key).
 - **Internet**, a free **GitHub account**, and a paid plan or an API key of **Claude**, **ChatGPT** or **Google**.
 
 ## What it costs, what it may do, what leaves your house
@@ -57,10 +58,11 @@ Do all eight steps, in this order. None is optional.
 1. Press the button, or add `https://github.com/Vecchete/ha-ai-manager` in **Settings > Apps > App store >
    Repositories**.
 2. Install **AI Manager**. The next four steps are on its page.
-3. Make a GitHub token, paste it into the **Configuration** tab and press **Save**. AI Manager does not start without
-   it. With it, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place for
-   what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key that
-   never leaves your machine.
+3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
+   does not start without either of them. See [The AI Manager key](#the-ai-manager-key). With the token, AI Manager
+   makes one **private repository, `my-house`**, on your own GitHub account: the main place for what it knows about
+   your house, your own rules for the agents, your scripts, and passwords encrypted with a key that never leaves your
+   machine.
    [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
    the agents' SSH key.
@@ -76,29 +78,50 @@ Do all eight steps, in this order. None is optional.
 Now open **Terminal**, run `claude`, `codex` or `agy`, and ask. [DOCS.md](ai_manager/DOCS.md) has the four steps for the
 token, the first hour, the ports, backups, how to remove it and what to do when something is wrong.
 
+## The AI Manager key
+
+AI Manager fetches its program and its updates with a key of its own: `aim_` and 43 more characters. Lucas Vecchete
+makes one for each person and sends it to them personally. It was made for one install.
+
+It lets AI Manager read its own program. It opens nothing else: not your GitHub account and not your house. Keep it to
+yourself. [DOCS.md](ai_manager/DOCS.md#the-ai-manager-key) says what happens without it and how to change it.
+
 ## Two projects
 
 | Project | What it is | How it updates |
 |---|---|---|
 | **AI Manager** (this repository) | The app: the image, the services, the terminal and the screen in Home Assistant | Home Assistant's app updates |
-| **[AI Manager Service](https://github.com/Vecchete/ai-manager-service)** | What runs in it: agents, accounts, tools, instructions and the settings page | By itself, from its repository |
+| **AI Manager Service** | What runs in it: agents, accounts, tools, instructions and the settings page | By itself, from its private repository |
 
-The image carries a copy of the service. The first start puts it in `/data/app/ai-manager`, which then follows its
-repository. A version that needs more than the image offers (`container-contract`) waits for an app update.
+The image holds no copy of the service, only the name of the commit it was tested with. The first start fetches the
+service with the AI Manager key into `/data/app/ai-manager`, which then follows its repository. A version that needs
+more than the image offers (`container-contract`) waits for an app update.
 
 ## Development
 
 ```sh
-python3 -m pytest              # needs PyYAML and git, and fetches nothing
-docker build -t ai-manager ai_manager   # takes the service from GitHub, or from ai_manager/service.bundle
-tests/smoke_image.sh ai-manager "$(git ls-remote https://github.com/Vecchete/ai-manager-service.git refs/heads/main | cut -f1)" amd64
+python3 -m pytest                        # needs PyYAML and git, and fetches nothing
+docker build -t ai-manager ai_manager    # needs no key: the image holds no copy of the service
+```
+
+To try an image as a new install, you need a key, and OpenSSH 10 or newer on your machine. Name the service's commit
+in the image, then start it:
+
+```sh
+read -rs SERVICE_KEY && export SERVICE_KEY    # paste the AI Manager key
+engine=$(GIT_SSH_COMMAND=$(tests/service_ssh.py /tmp/aim-key) \
+    git ls-remote ssh://git@ssh.github.com:443/Vecchete/ai-manager-service.git refs/heads/main | cut -f1)
+echo "$engine" > ai_manager/service.commit
+docker build -t ai-manager ai_manager
+tests/smoke_image.sh ai-manager "$engine" amd64
 ```
 
 `AIM_SERVICE_DIR=/path/to/ai-manager-service python3 -m pytest` also checks the app against a local checkout of the
 service: its ports and its container contract.
 
 A release is a push to the branch `release`. The workflow tests, builds both images, starts each, publishes them to
-`ghcr.io/vecchete/ai-manager` and only then moves `main` to the release.
+`ghcr.io/vecchete/ai-manager` and only then moves `main` to the release. It reads the service with the repository
+secret `SERVICE_KEY`, which holds an AI Manager key.
 
 `art/` holds the logo and the icon as SVG. `icon.png` and `logo.png` in `ai_manager/` are rendered from them with
 `rsvg-convert` and the SN Pro font.
