@@ -78,7 +78,11 @@ def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
     (skel / ".profile").write_text("# profile\n", encoding="utf-8")
     bundle = bundle_at(repo, rev or second, tmp_path / "service.bundle")
     lines: list[str] = []
-    boot = aim_boot.Boot(data=data, bundle=bundle, container_file=container, skel=skel, log=lines.append)
+    # Protection mode is off: the Supervisor has mounted Docker's socket.
+    socket = tmp_path / "docker.sock"
+    socket.touch()
+    boot = aim_boot.Boot(data=data, bundle=bundle, container_file=container, skel=skel, docker_socket=socket,
+                         log=lines.append, show=lines.append)
     boot.lines = lines
     return boot
 
@@ -373,14 +377,15 @@ def test_the_boot_asks_the_supervisor_once_and_names_the_host_in_the_certificate
     monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
     asked: list[str] = []
 
-    def call(path, token):
+    def call(path, token, post=None):
         asked.append(path)
         return {"/network/info": {"interfaces": [{"primary": True, "ipv4": {"address": ["192.0.2.7/23"]}}]},
                 "/host/info": {"hostname": "box"}}.get(path, {"slug": "local_ai_manager"})
 
     boot.supervisor = call
     assert boot.run("tok") == 0
-    assert sorted(asked) == ["/addons/self/info", "/host/info", "/network/info"]
+    assert sorted(asked) == ["/addons/self/info", "/core/api/services/persistent_notification/dismiss", "/host/info",
+                             "/network/info"]
     sans = names_of(boot.data / "tls" / "cert.pem")
     assert "DNS:box.local" in sans and "IP Address:192.0.2.7" in sans
 
@@ -426,7 +431,7 @@ def test_the_shipped_container_file_is_what_the_boot_reads():
 # what `app boot` is given --------------------------------------------------------------------------------------
 
 def fake_supervisor(boot, info, network, host=None):
-    def call(path, token):
+    def call(path, token, post=None):
         assert token == "tok"
         if path == "/host/info":
             return host or {}
@@ -549,6 +554,130 @@ def test_a_failing_app_boot_does_not_fail_the_boot(tmp_path, service, monkeypatc
     fake_supervisor(boot, {}, {})
     assert boot.run("tok") == 0
     assert any("ended with 3" in line for line in boot.lines)
+
+
+# Protection mode ------------------------------------------------------------------------------------------------
+
+CREATE = "/core/api/services/persistent_notification/create"
+DISMISS = "/core/api/services/persistent_notification/dismiss"
+
+
+def closed_boot(tmp_path, service, info=None, core_fails=0):
+    """A boot with Protection mode on: no socket. Home Assistant does not answer the first *core_fails* calls."""
+    boot = make_boot(tmp_path, service)
+    boot.docker_socket.unlink()
+    boot.notice_every, boot.notice_for = 0.01, 5
+    boot.asked = []
+
+    def call(path, token, post=None):
+        boot.asked.append((path, post))
+        if path == "/addons/self/info":
+            return {"slug": "abc_ai_manager", "protected": True} if info is None else info
+        if len([p for p, _ in boot.asked if p.startswith("/core/")]) <= core_fails:
+            raise OSError("Home Assistant is starting")
+        return {}
+
+    boot.supervisor = call
+    boot.prepare_checkout = lambda: pytest.fail("the boot went on")
+    boot.app_boot = lambda _payload: pytest.fail("`app boot` ran")
+    return boot
+
+
+def told(boot):
+    return [post for path, post in boot.asked if path == CREATE]
+
+
+def test_with_protection_mode_on_the_app_does_not_start_and_says_why(tmp_path, service):
+    boot = closed_boot(tmp_path, service)
+    assert boot.run("tok") == 1
+    assert not list(boot.data.iterdir())
+    log = "\n".join(boot.lines)
+    for words in ("AI Manager does not start: Protection mode is on.", "1. In Home Assistant, open Settings > Apps",
+                  "turn Protection mode off", "3. Press Start.", '"Root\naccess"'):
+        assert words in log, words
+    notice, = told(boot)
+    assert notice["notification_id"] == "ai_manager_protection_mode" and notice["title"] == "AI Manager did not start"
+    assert "[AI Manager in Settings, Apps](/config/app/abc_ai_manager/info)" in notice["message"]
+    assert DISMISS not in [path for path, _ in boot.asked]
+
+
+@pytest.mark.parametrize("info", [{}, {"protected": None}])
+def test_without_the_supervisors_word_the_app_is_refused_and_the_notice_has_no_link(tmp_path, service, info):
+    boot = closed_boot(tmp_path, service, info=info)
+    assert boot.run("tok") == 1
+    message = told(boot)[0]["message"]
+    assert "1. Open **Settings > Apps > AI Manager**." in message and "/config/app/" not in message
+
+
+def test_a_supervisor_that_cannot_be_asked_refuses(tmp_path, service):
+    boot = closed_boot(tmp_path, service)
+
+    def down(path, token, post=None):
+        raise OSError("down")
+
+    boot.supervisor, boot.notice_for = down, 0
+    assert boot.run("tok") == 1 and not list(boot.data.iterdir())
+
+
+def test_home_assistant_is_told_again_until_it_answers(tmp_path, service):
+    boot = closed_boot(tmp_path, service, core_fails=3)
+    assert boot.run("tok") == 1
+    assert len(told(boot)) == 4
+    assert not any("could not be told" in line for line in boot.lines)
+
+
+def test_telling_home_assistant_is_given_up_after_its_time(tmp_path, service):
+    boot = closed_boot(tmp_path, service, core_fails=10**9)
+    boot.notice_for = 0.05
+    assert boot.run("tok") == 1
+    assert 1 < len(told(boot)) < 20
+    assert "could not be told" in boot.lines[-1]
+    # the reason is in the log before the waiting starts
+    assert "Protection mode is on" in boot.lines[0]
+    assert aim_boot.Boot().notice_every == 10 and aim_boot.Boot().notice_for == 600
+
+
+def test_without_a_token_nobody_is_called(tmp_path, service):
+    boot = closed_boot(tmp_path, service)
+    assert boot.run("") == 1
+    assert boot.asked == [] and "Protection mode is on" in "\n".join(boot.lines)
+
+
+def test_a_switch_that_is_off_without_a_socket_starts(tmp_path, service, monkeypatch):
+    boot = make_boot(tmp_path, service)
+    boot.docker_socket.unlink()
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    fake_supervisor(boot, {"protected": False}, {})
+    assert boot.run("tok") == 0
+    assert (tmp_path / "args").is_file()
+    assert any("docker.sock is missing" in line for line in boot.lines)
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_an_allowed_start_takes_the_notice_back_once_and_quietly(tmp_path, service, monkeypatch, fails):
+    boot = make_boot(tmp_path, service)
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    asked = []
+
+    def call(path, token, post=None):
+        asked.append((path, post))
+        if path == DISMISS and fails:
+            raise OSError("Home Assistant is starting")
+        return {}
+
+    boot.supervisor = call
+    assert boot.run("tok") == 0
+    assert asked[0] == (DISMISS, {"notification_id": "ai_manager_protection_mode"})
+    assert [path for path, _ in asked].count(DISMISS) == 1
+    assert not boot.problems and not any("starting" in line for line in boot.lines)
+
+
+def test_the_boot_ends_with_what_the_run_says(tmp_path, service, monkeypatch):
+    monkeypatch.setattr(aim_boot, "from_environment", lambda: closed_boot(tmp_path, service))
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "tok")
+    assert aim_boot.main([]) == 1
 
 
 def test_the_boot_has_a_generous_guard_and_a_usage_line():

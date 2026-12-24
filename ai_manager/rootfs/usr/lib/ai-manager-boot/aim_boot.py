@@ -1,12 +1,13 @@
 """The app's boot step: it prepares /data and hands over to AI Manager's own `app boot`.
 
-It runs as root, once per container start, as the init-ai-manager oneshot. AI Manager itself, the engine, is a git
+It runs as root, once per container start, as the init-ai-manager oneshot. It looks first whether the system under Home
+Assistant is open to the app: without that the app does not start. AI Manager itself, the engine, is a git
 checkout in /data/app/ai-manager that updates itself from GitHub. The image only seeds that checkout from the bundle
 it carries, keeps it from being older than the image or newer than the image can serve, and gives it what only root
 can: the folders and their owners, the certificate of the LAN ports, and what the Supervisor says about this app.
 
-Every step is idempotent and a step that fails is logged and does not stop the next. The one thing that ends in an
-exit code is a wrong command line.
+Every step is idempotent and a step that fails is logged and does not stop the next. Two things end in an exit code: a
+system that is closed, because Protection mode is on, and a wrong command line.
 """
 
 from __future__ import annotations
@@ -56,9 +57,44 @@ PAGE = "http://127.0.0.1:8766"
 # A host name as the engine's exposure module accepts one, after lowercasing.
 HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?")
 
+# What a person reads when the app refuses to start: in the app's log, and in Home Assistant's notifications.
+NOTICE_ID = "ai_manager_protection_mode"
+NOTICE_TITLE = "AI Manager did not start"
+REFUSAL = """\
+------------------------------------------------------------------------
+AI Manager does not start: Protection mode is on.
+
+Its agents need the operating system under Home Assistant, and Home
+Assistant keeps that closed while Protection mode is on for this app.
+Only you can turn it off:
+
+  1. In Home Assistant, open Settings > Apps > AI Manager.
+  2. On the Info tab, under Controls, turn Protection mode off.
+  3. Press Start.
+
+What this gives the agents is in the Documentation tab, under "Root
+access".
+------------------------------------------------------------------------"""
+
+
+def notice(slug: str) -> str:
+    """The notification's text, in Markdown. Without the app's slug its page cannot be linked."""
+    where = f"[AI Manager in Settings, Apps](/config/app/{slug}/info)" if slug else "**Settings > Apps > AI Manager**"
+    return ("**Protection mode** is on, and AI Manager does not start with it: its agents need the operating system "
+            "under Home Assistant. Only you can turn it off:\n\n"
+            f"1. Open {where}.\n"
+            "2. Under **Controls**, turn **Protection mode** off.\n"
+            "3. Press **Start**.\n\n"
+            "The **Documentation** tab there says what this gives the agents, under **Root access**.")
+
 
 def say(message: str) -> None:
     print(f"[ai-manager boot] {message}", flush=True)
+
+
+def show(page: str) -> None:
+    """A text of several lines that a person has to read, without the prefix."""
+    print(page, flush=True)
 
 
 @dataclass
@@ -70,9 +106,15 @@ class Boot:
     container_file: Path = Path("/etc/ai-manager/container.json")
     skel: Path = Path("/etc/skel")
     supervisor_url: str = "http://supervisor"
+    # The Supervisor mounts Docker's socket here only while a person has turned Protection mode off.
+    docker_socket: Path = Path("/run/docker.sock")
+    # Home Assistant may still be starting when the app is refused: how often it is told again, and for how long.
+    notice_every: float = 10
+    notice_for: float = 600
     # Run as root with the agent user present: owners are changed and the engine runs as it. Off in tests.
     agent_ids: tuple[int, int] | None = None
     log: Callable[[str], None] = field(default=say)
+    show: Callable[[str], None] = field(default=show)
     problems: list[str] = field(default_factory=list)
 
     # paths ---------------------------------------------------------------------------------------------------
@@ -513,9 +555,63 @@ class Boot:
             self.log(f"`app boot` ended with {done.returncode}: the container starts anyway, the page shows what is wrong")
         return done.returncode
 
+    # Protection mode -----------------------------------------------------------------------------------------
+
+    def system_open(self, token: str) -> bool:
+        """Whether the system under Home Assistant is open to the app. Without the socket only the Supervisor's word
+        that the switch is off counts: somebody who did the step is never stopped. Without that word the answer is no."""
+        if self.docker_socket.exists():
+            return True
+        if self.own_info(token).get("protected") is not False:
+            return False
+        self.log(f"Protection mode is off, but {self.docker_socket} is missing: the app starts anyway")
+        return True
+
+    def own_info(self, token: str) -> dict[str, Any]:
+        """What the Supervisor says about this app, or nothing when it cannot be asked."""
+        try:
+            return self.supervisor("/addons/self/info", token) if token else {}
+        except Exception as err:  # noqa: BLE001 - whatever is wrong, there is no answer
+            self.log(f"the Supervisor could not be asked about the app: {err.__class__.__name__}: {err}")
+            return {}
+
+    def notification(self, service: str, token: str, **data: str) -> None:
+        self.supervisor(f"/core/api/services/persistent_notification/{service}", token,
+                        {"notification_id": NOTICE_ID, **data})
+
+    def refuse(self, token: str) -> None:
+        """Say why the app does not start, in the log first, then in Home Assistant."""
+        self.show(REFUSAL)
+        if not token:
+            return
+        message = notice(str(self.own_info(token).get("slug") or ""))
+        end = time.monotonic() + self.notice_for
+        while True:
+            try:
+                self.notification("create", token, title=NOTICE_TITLE, message=message)
+                return
+            except Exception as err:  # noqa: BLE001 - Home Assistant starts after the app when the machine starts
+                if time.monotonic() >= end:
+                    self.log(f"Home Assistant could not be told: {err.__class__.__name__}: {err}")
+                    return
+            time.sleep(self.notice_every)
+
+    def take_back_notice(self, token: str) -> None:
+        if not token:
+            return
+        try:
+            self.notification("dismiss", token)
+        except Exception:  # noqa: BLE001 - Home Assistant is often not up yet, and a restart of it drops the notice
+            pass
+
     # the whole boot ------------------------------------------------------------------------------------------
 
     def run(self, token: str = "") -> int:
+        # Before anything in /data is read or written.
+        if not self.system_open(token):
+            self.refuse(token)
+            return 1
+        self.take_back_notice(token)
         self.step("the /data layout", self.layout)
         self.step("the old files", self.forget_old)
         self.step("the checkout", self.prepare_checkout)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a built image as a new install, without a Supervisor, and checks it. Needs Docker and internet access, and
-# takes some minutes: the first start downloads the agents and their tools.
+# takes some minutes: the first start downloads the agents and their tools. Docker's socket stands for Protection
+# mode: the app starts only with it.
 #
 #   tests/smoke_image.sh IMAGE ENGINE_COMMIT amd64|aarch64
 #
@@ -13,9 +14,9 @@ home=/data/home
 log=$home/.local/share/ai-manager/logs/ai-manager-update.log
 
 clean() {
-    docker rm -f "$name" "$name-bare" >/dev/null 2>&1 || true
+    docker rm -f "$name" "$name-bare" "$name-closed" >/dev/null 2>&1 || true
     docker network rm "$name-ingress" >/dev/null 2>&1 || true
-    docker volume rm "$name-data" "$name-bare-data" >/dev/null 2>&1 || true
+    docker volume rm "$name-data" "$name-bare-data" "$name-closed-data" >/dev/null 2>&1 || true
 }
 finish() {
     status=$?
@@ -48,13 +49,22 @@ answers() { inside curl -sk -o /dev/null --max-time 5 "$1"; }
 # The answer and, after it, its status hold these words.
 says() { [[ "$(inside curl -sk --max-time 5 -w ' status %{http_code}' "$1")" == *"$2"* ]]; }
 
+step "with Protection mode on it does not start, and leaves /data alone"
+status=0
+timeout 120 docker run --name "$name-closed" -v "$name-closed-data:/data" "$image" >/dev/null 2>&1 || status=$?
+[ "$status" -eq 1 ] || fail "without Docker's socket it ended with $status, not 1"
+logged "$name-closed" "AI Manager does not start: Protection mode is on." || fail "the log does not say why"
+held=$(docker run --rm -v "$name-closed-data:/data" --entrypoint ls "$image" -A /data)
+[ -z "$held" ] || fail "a refused start left in /data: $held"
+
 step "what the image holds"
 bundled=$(docker run --rm --entrypoint git "$image" bundle list-heads /usr/lib/ai-manager/service.bundle | cut -d' ' -f1)
 [ "$bundled" = "$engine" ] || fail "the image carries the engine $bundled, not $engine"
 docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; chromium --version; nginx -v; tshark --version >/dev/null'
 
 step "a first start, on an ordinary network"
-docker run -d -i --name "$name" -e TZ=Pacific/Auckland -v "$name-data:/data" "$image" >/dev/null
+docker run -d -i --name "$name" -e TZ=Pacific/Auckland -v "$name-data:/data" \
+    -v /var/run/docker.sock:/run/docker.sock "$image" >/dev/null
 until_true 1500 logged "$name" "update ended (rc="
 logged "$name" "update ended (rc=0)" || fail "the first update failed"
 if inside grep -E 'WARNING:.*(fail|download)|\.\.\. failed' "$log"; then
@@ -140,7 +150,7 @@ docker stop -t 60 "$name" >/dev/null
 [ $((SECONDS - started)) -lt 30 ] || fail "stopping took $((SECONDS - started)) seconds"
 
 step "it starts without any standard input, and stays"
-docker run -d --name "$name-bare" -v "$name-bare-data:/data" "$image" >/dev/null
+docker run -d --name "$name-bare" -v "$name-bare-data:/data" -v /var/run/docker.sock:/run/docker.sock "$image" >/dev/null
 until_true 900 docker exec "$name-bare" pgrep -f aim_stdin.py
 sleep 10
 [ "$(docker inspect -f '{{.State.Running}}' "$name-bare")" = true ] || fail "the container stopped by itself"
