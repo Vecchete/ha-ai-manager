@@ -132,6 +132,7 @@ START = "On the **Info** tab, press **Start**. The first start takes about ten m
 RESTART = "Press **Restart** when no agent is working. AI Manager then updates itself again."
 STAYS = "AI Manager itself stays at this version: no fixes, nothing new."
 GOES_ON = "Everything keeps working and your AI tools still update"
+NEW_ONE = "If it still does not work, you need a new one."
 
 
 def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
@@ -141,27 +142,31 @@ def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
         return ("The app downloads AI Manager with your **AI Manager key**, and there is none yet.",
                 [OPEN_CONFIGURATION, PASTE, START], "", True)
     if why == "wrong shape":
-        this = (" This one starts differently: a GitHub token goes into the field below it."
-                if not key.startswith("aim_") else f" This one has {len(key)}." if len(key) != 47 else "")
+        differs = not key.startswith("aim_")
+        this = (" This one starts differently: a GitHub token goes into the field below it." if differs else
+                f" This one has {len(key)}." if len(key) != 47 else "")
+        # Something else than a key in the field: there may be none yet.
         return ("What is in **AI Manager key** is not a whole key. A key is one line that starts with aim_ and has 47 "
-                "characters." + this, [OPEN_CONFIGURATION, PASTE_AGAIN, START], "", False)
+                "characters." + this, [OPEN_CONFIGURATION, PASTE_AGAIN, START], "", differs)
     if why == "refused":
         return ("Your **AI Manager key** does not work. A character of it is wrong, or it is no longer valid.",
-                [OPEN_CONFIGURATION, PASTE_AGAIN, START], "If it still does not work, you need a new one.", True)
+                [OPEN_CONFIGURATION, PASTE_AGAIN, START], NEW_ONE, True)
     if why == "not reached":
         return ("The first start downloads AI Manager from GitHub, and GitHub did not answer.",
                 ["Check this machine's internet connection.", "On the {info}, press **Start**."], "", False)
     if why == "both":  # Protection mode is on, and there is no key
         return ("AI Manager needs two things before its first start: your **AI Manager key**, and **Protection mode** "
-                "off.", [OPEN_CONFIGURATION, PASTE,
+                "off.", [OPEN_CONFIGURATION, PASTE_AGAIN if key else PASTE,
                          "On the **Info** tab, under **Controls**, turn **Protection mode** off.", "Press **Start**."],
                 "", True)
     if why == "updates no key":
         return ("AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
                 f"{GOES_ON}, but {STAYS}",
                 [OPEN_CONFIGURATION, "Paste your key into **AI Manager key** and press **Save**.", RESTART], "", True)
-    return (f"The **AI Manager key** of this install does not work any more, so {STAYS} {GOES_ON}.",
-            [OPEN_CONFIGURATION, "Clear **AI Manager key**, paste your new key and press **Save**.", RESTART], "", True)
+    # One text for a key that never worked and for one that stopped working.
+    return (f"The **AI Manager key** of this install does not work, so {STAYS} {GOES_ON}.",
+            [OPEN_CONFIGURATION, "Clear **AI Manager key**, paste your key, the whole line, and press **Save**.",
+             RESTART], NEW_ONE, True)
 
 
 def key_notification(why: str, slug: str, key: str = "") -> str:
@@ -846,7 +851,8 @@ class Boot:
             if SERVICE_KEY.fullmatch(key) or self.usable_checkout():
                 self.refuse(token, REFUSAL, NOTICE_ID, notice)
             else:  # both things in one text, so that a new install is not refused twice
-                self.refuse(token, key_page("both"), NOTICE_ID, lambda slug: key_notification("both", slug))
+                self.refuse(token, key_page("both", key), NOTICE_ID,
+                            lambda slug: key_notification("both", slug, key))
             return 1
         self.take_back_notice(token, NOTICE_ID)
         self.step("the /data layout", self.layout)

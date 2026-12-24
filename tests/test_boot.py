@@ -586,7 +586,7 @@ RESTART = "3. Press **Restart** when no agent is working. AI Manager then update
     ("wrong shape", "aim_" + "x" * 27, [SHAPE + " This one has 31.", "", CONFIGURATION, AGAIN, START]),
     ("wrong shape", "aim_" + "x" * 44, [SHAPE + " This one has 48.", "", CONFIGURATION, AGAIN, START]),
     ("wrong shape", "ghp_" + "x" * 36, [SHAPE + " This one starts differently: a GitHub token goes into the field "
-                                        "below it.", "", CONFIGURATION, AGAIN, START]),
+                                        "below it.", "", CONFIGURATION, AGAIN, START, "", HOW]),
     ("wrong shape", "aim_" + "x" * 42 + "=", [SHAPE, "", CONFIGURATION, AGAIN, START]),
     ("refused", KEY, [REFUSED_OPENS, "", CONFIGURATION, AGAIN, START, "",
                       "If it still does not work, you need a new one. " + HOW]),
@@ -597,12 +597,17 @@ RESTART = "3. Press **Restart** when no agent is working. AI Manager then update
                   "mode** off.", "", CONFIGURATION, PASTE,
                   "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.", "4. Press **Start**.",
                   "", HOW]),
+    ("both", "aim_short", ["AI Manager needs two things before its first start: your **AI Manager key**, and "
+                           "**Protection mode** off.", "", CONFIGURATION, AGAIN,
+                           "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.",
+                           "4. Press **Start**.", "", HOW]),
     ("updates no key", "", ["AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
                             "Everything keeps working and your AI tools still update, but " + STAYS, "", CONFIGURATION,
                             "2. Paste your key into **AI Manager key** and press **Save**.", RESTART, "", HOW]),
-    ("updates refused", "", ["The **AI Manager key** of this install does not work any more, so " + STAYS +
+    ("updates refused", "", ["The **AI Manager key** of this install does not work, so " + STAYS +
                              " Everything keeps working and your AI tools still update.", "", CONFIGURATION,
-                             "2. Clear **AI Manager key**, paste your new key and press **Save**.", RESTART, "", HOW])])
+                             "2. Clear **AI Manager key**, paste your key, the whole line, and press **Save**.",
+                             RESTART, "", "If it still does not work, you need a new one. " + HOW])])
 def test_the_words_of_each_message(why, key, words):
     assert aim_boot.key_notification(why, "x_ai", key) == "\n".join(words)
     bare = aim_boot.key_notification(why, "", key)
@@ -1127,8 +1132,9 @@ def test_a_new_install_with_protection_mode_on_and_no_key_hears_of_both_at_once(
     assert [p.name for p in boot.data.iterdir()] == ["options.json"]  # read, and nothing written
     notice, = told(boot)
     assert notice["notification_id"] == "ai_manager_protection_mode" and notice["title"] == "AI Manager did not start"
-    assert notice["message"] == aim_boot.key_notification("both", "abc_ai_manager")
-    assert "\n".join(boot.lines) == aim_boot.key_page("both")
+    assert notice["message"] == aim_boot.key_notification("both", "abc_ai_manager", key)
+    assert "\n".join(boot.lines) == aim_boot.key_page("both", key)
+    assert ("2. Clear **AI Manager key**" if key else "2. Paste your key") in notice["message"]
 
 
 @pytest.mark.parametrize("key, installed", [(KEY, False), (f"{KEY[:9]}\n{KEY[9:]}", False), ("", True),

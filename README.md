@@ -60,11 +60,11 @@ Do all eight steps, in this order. None is optional.
    Repositories**.
 2. Install **AI Manager**. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
-   does not start without either of them.
+   starts only with both.
    [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
    With the token, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place
    for what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key
-   that never leaves your machine.
+   that only your machine has.
    [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
    the agents' SSH key.
@@ -79,11 +79,6 @@ Do all eight steps, in this order. None is optional.
 
 Now open **Terminal**, run `claude`, `codex` or `agy`, and ask. [DOCS.md](ai_manager/DOCS.md) has the four steps for the
 token, the first hour, the ports, backups, how to remove it and what to do when something is wrong.
-
-## The AI Manager key
-
-The app downloads AI Manager and its updates with a key that is sent to you personally.
-[How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 
 ## Two projects
 

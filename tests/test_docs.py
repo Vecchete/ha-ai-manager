@@ -48,12 +48,16 @@ def test_the_repository_can_be_added_with_one_click(name):
 
 def test_the_token_is_asked_for_with_the_same_rights_everywhere():
     """The link fills them in. It stands on every page that asks for the token. The field shows no links, so its text
-    names the rights and says where the link is."""
+    has no address: it names the rights and says where the link is."""
     pages, fields = [PAGES["README.md"], DOCS], []
-    for language, where in (("en", "the Documentation tab has a link"), ("pt-BR", "a aba Documentação tem um link")):
+    for language, where in (
+            ("en", "The Documentation tab has a link that opens GitHub with the three rights filled in: repo (your private "
+                   "repository)"),
+            ("pt-BR", "A aba Documentação tem um link que abre o GitHub com os três direitos já preenchidos: repo (o seu "
+                      "repositório privado)")):
         translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
         fields.append(translations["configuration"]["github_token"]["description"])
-        assert TOKEN_LINK.split("?")[0] in fields[-1] and where in fields[-1]
+        assert where in fields[-1] and "://" not in fields[-1]
     for text in pages:
         assert TOKEN_LINK in text
     for text in pages + fields:
@@ -181,8 +185,8 @@ def test_how_one_gets_a_key_is_told_in_the_documentation():
         assert words in told, words
     assert [name for name, text in PAGES.items() if "Lucas" in text] == ["ai_manager/DOCS.md"]
     assert re.search(r"(?m)^## The AI Manager key$", DOCS) and re.search(r"(?m)^## The GitHub token$", DOCS)
-    short = PAGES["README.md"].split("\n## The AI Manager key\n")[1].split("\n## ")[0]
-    assert HOW_TO in short and len(short.strip().splitlines()) <= 3
+    # The README says it where somebody looks for it, without a section of its own.
+    assert "## The AI Manager key" not in PAGES["README.md"] and "](#the-ai-manager-key)" not in PAGES["README.md"]
     for name, text in PAGES.items():
         links = re.findall(r"\]\(([^)]*the-ai-manager-key)\)", text)
         assert links and set(links) == {ABOUT_KEY}, name
@@ -190,6 +194,11 @@ def test_how_one_gets_a_key_is_told_in_the_documentation():
 
 def test_the_documentation_says_what_the_key_missing_means_and_how_to_change_it():
     key = " ".join(section("The AI Manager key").split())
+    assert key.startswith("The app downloads AI Manager and its updates with this key. It is one line that starts with "
+                          "`aim_`. It gives no access")
+    assert key.endswith("paste your key, the whole line, and press **Save**. A new install then needs **Start** on the "
+                        "**Info** tab. One that runs needs a restart, which ends what your agents are doing: Home "
+                        "Assistant asks at once, or press **Restart** on the **Info** tab when no agent is working.")
     for words in ("A new install does not start", "keeps working", "your AI tools still update", "no fixes, nothing new",
                   "**Update** page", "Clear **AI Manager key**", "press **Save**", "when no agent is working"):
         assert words in key, words
@@ -201,10 +210,29 @@ def test_the_documentation_says_what_the_key_missing_means_and_how_to_change_it(
 
 def test_the_newest_entry_of_the_changelog_opens_with_what_to_do():
     newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
-    assert newest.split(" ", 1)[1].startswith("**AI Manager now needs an AI Manager key to update itself.** Everything "
-                                              "keeps working and your AI tools still update")
-    for words in ("no fixes, nothing new", "**Configuration** tab", "**Save**", "**Restart** when no agent is working"):
-        assert words in newest, words
+    assert newest.split(" ", 1)[1].startswith(
+        "**From this version on AI Manager needs an AI Manager key to update itself.** Everything keeps working and your "
+        "AI tools still update, but without a key AI Manager itself stays at its version: no fixes, nothing new. **After "
+        "this update**, open the app's **Configuration** tab, paste your key into **AI Manager key** and press **Save**. "
+        f"Press **Restart** when no agent is working. {HOW_TO} - ")
+
+
+@pytest.mark.parametrize("name, words", [
+    ("README.md", "press **Save**. AI Manager starts only with both. [How to get a key]"),
+    ("ai_manager/DOCS.md", "press **Save**. AI Manager starts only with both. The next two sections say where to get "
+                           "them. 4."),
+    ("ai_manager/README.md", "The app starts only with the key and the token.")])
+def test_it_is_said_that_the_app_needs_both(name, words):
+    said = " ".join(PAGES[name].split())
+    assert words in said and "without either of them" not in said
+
+
+def test_the_passwords_key_is_said_the_same_way_in_the_readme_and_in_the_fields():
+    assert "encrypted with a key that only your machine has" in " ".join(PAGES["README.md"].split())
+    for language, words in (("en", "encrypted with a key that only this machine has"),
+                            ("pt-BR", "criptografadas com uma chave que só esta máquina tem")):
+        translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
+        assert words in translations["configuration"]["github_token"]["description"], language
 
 
 @pytest.mark.parametrize("name", PAGES)

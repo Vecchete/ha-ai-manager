@@ -88,7 +88,7 @@ them.
    `https://github.com/Vecchete/ha-ai-manager`.
 2. Install **AI Manager** from the app store. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
-   does not start without either of them. **The AI Manager key** and **The GitHub token** say where they come from.
+   starts only with both. The next two sections say where to get them.
 4. On the **Info** tab, under **Controls**, turn **Protection mode** off. AI Manager does not start while it is on.
    This gives the agents the operating system under Home Assistant. It needs no SSH. Home Assistant now says
    "Protection mode disabled!" on this page, and that is how it has to be. **Root access** says what it means.
@@ -102,7 +102,7 @@ them.
 
 ## The AI Manager key
 
-The app downloads AI Manager and its updates with it. The key is one line that starts with `aim_`. It gives no access
+The app downloads AI Manager and its updates with this key. It is one line that starts with `aim_`. It gives no access
 to your GitHub account or to your Home Assistant. It was made for you, so keep it to yourself.
 
 **How to get one**: Lucas Vecchete makes a key for each person and sends it personally. Without one, don't install the
@@ -117,8 +117,9 @@ Without a key that works:
   version: no fixes, nothing new. The **Update** page says so, and Home Assistant tells you with a notification.
 
 **To put in or change the key**, open **Settings > Apps > AI Manager** and the **Configuration** tab. Clear **AI
-Manager key**, paste your key, the whole line, and press **Save**. Home Assistant then asks whether to restart the app.
-A restart ends what your agents are doing, so restart when no agent is working.
+Manager key**, paste your key, the whole line, and press **Save**. A new install then needs **Start** on the **Info**
+tab. One that runs needs a restart, which ends what your agents are doing: Home Assistant asks at once, or press
+**Restart** on the **Info** tab when no agent is working.
 
 ## The GitHub token
 

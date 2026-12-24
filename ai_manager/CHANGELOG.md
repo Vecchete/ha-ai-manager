@@ -2,9 +2,10 @@
 
 ## 0.10.0
 
-**AI Manager now needs an AI Manager key to update itself.** Everything keeps working and your AI tools still update,
-but without a key AI Manager itself stays at its version: no fixes, nothing new. Open the **Configuration** tab of the
-app, paste your key into **AI Manager key** and press **Save**. Press **Restart** when no agent is working.
+**From this version on AI Manager needs an AI Manager key to update itself.** Everything keeps working and your AI
+tools still update, but without a key AI Manager itself stays at its version: no fixes, nothing new. **After this
+update**, open the app's **Configuration** tab, paste your key into **AI Manager key** and press **Save**. Press
+**Restart** when no agent is working.
 [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key)
 
 - New field **AI Manager key** in the **Configuration** tab. The app downloads AI Manager and its updates with it.

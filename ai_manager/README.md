@@ -15,7 +15,7 @@ what it knows about your house in a private repository, `my-house`, on your GitH
 - Home Assistant OS with Home Assistant 2026.12 or newer, on a 64-bit machine. A PC or virtual machine needs a
   processor with AVX.
 - 4 GB of memory works, without the heavy tools. 8 GB is recommended.
-- A free GitHub account, and a token of it. The app does not start without the key and the token.
+- A free GitHub account, and a token of it. The app starts only with the key and the token.
 - A paid plan or an API key of Claude, ChatGPT or Google.
 
 **Before you install, know this.** The agents can do everything an administrator can, and everything on the machine
