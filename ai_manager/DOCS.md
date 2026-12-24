@@ -78,6 +78,9 @@ AI Manager has no server of its own.
 2. Install **AI Manager** from the app store.
 3. Make a GitHub token, as the next section says, and paste it into the app's **Configuration** tab.
 4. Press **Start**, then **Open Web UI**. You can also switch on **Show in sidebar**.
+5. Optional: let the agents into the operating system too. Turn **Protection mode** off on the app's **Info** tab and
+   press **Restart**. Only you can do this, and it needs no SSH. Most jobs work without it: **Root access** below says
+   which don't, what it means and how to take it back.
 
 ## The GitHub token
 
@@ -335,11 +338,12 @@ You can add programs of your own, in the terminal or by asking an agent. They st
 ## Root access: the system's shell
 
 In the app's own container the agents can be root, with `sudo`. The operating system under it is closed to them:
-Docker, the system's services, the kernel's settings and the system files. Most jobs don't need those. Some do:
-seeing and clearing what Docker keeps, restarting a service of the system, adding a kernel module or a udev rule, or
-reading temperatures.
+Docker, the system's services, the kernel's settings and the system files. Most jobs don't need those: Home Assistant
+itself lets the agents set the machine's network address, Wi-Fi, clock and network shares, read the system's log and
+restart the machine. Some do: seeing and clearing what Docker keeps, restarting a service of the system, adding a
+kernel module or a udev rule, or reading temperatures.
 
-To let the agents in:
+Only you can let the agents in. It needs no SSH and no key: Home Assistant offers a switch for it.
 
 1. In Home Assistant, open **Settings > Apps > AI Manager**. The switch is on the **Info** tab, under **Controls**.
 2. Turn **Protection mode** off.
@@ -369,6 +373,36 @@ How it works: with Protection mode off, Home Assistant gives the app access to D
 starts a small container that steps into the system, runs the command and is gone again. It makes no key and no
 password.
 
+### With an SSH key instead
+
+If you want to leave Protection mode on, the agents can also come in over SSH, once you put their key on the system.
+This gives them the same power. It needs a USB stick, and it opens port 22222 on your home network for whoever has the
+key. The switch is the easier way.
+
+The SSH server meant here is the one of Home Assistant OS itself. The **Terminal & SSH** app is something else: signing
+in there doesn't reach the system.
+
+1. In AI Manager, open **Admin**, then **Agent**, and press **Copy key** under **SSH key**. If there is no key yet,
+   press **Make key** first.
+2. Format a USB stick as FAT32 or exFAT and name it `CONFIG`, in capitals.
+3. Make a plain text file on it, named `authorized_keys` without an ending such as `.txt`, and paste the key into it.
+   The stick replaces every key the system has. If you put one there before, add it on a line of its own.
+4. Put the stick into the machine that runs Home Assistant and restart the machine: open **Settings > System**, press
+   the power button at the top, then **More options** and **Reboot system**. With the **Terminal & SSH** app you can
+   run `ha os import` there instead.
+5. Take the stick out and check as above. The answer is now "open, through SSH". There is nothing to set in AI Manager:
+   it takes whichever way is open.
+
+Some machines try to start from the stick and don't come back. Then take it out, start the machine, put the stick in
+again and use `ha os import`.
+
+To take it back, do the same with a stick named `CONFIG` that has no `authorized_keys` on it. The system then forgets
+every key and closes the port.
+
+The agents' key is part of the app's data, so Home Assistant's backups of the app hold it too. Home Assistant's own
+description of this way is on
+[its pages for developers](https://contributors.home-assistant.io/os/operating-system/debugging/).
+
 ## Stopping and removing
 
 **To stop it**, open **Settings > Apps > AI Manager** and press **Stop**. No agent runs, and automations that ask one
@@ -388,6 +422,7 @@ What stays, for you to remove if you want:
   **Settings > Developer settings**
 - what the agents changed in Home Assistant, such as automations and dashboards
 - the folder `www/ai-manager` in Home Assistant's configuration, with one small file for the app's screen
+- the agents' key on the operating system, if you put it there. **Root access** says how to take it back
 - Home Assistant backups that include the app
 - the sign-ins and connected apps in your accounts at the makers
 

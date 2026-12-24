@@ -60,6 +60,10 @@ GitHub. [The documentation](ai_manager/DOCS.md#what-leaves-your-house) lists all
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
    the agents' SSH key.
 4. Start the app and open it. Then add an account to an agent under **Admin**, **Agent**, and open **Terminal**.
+5. Optional: let the agents into the operating system too. Looking after Home Assistant, its apps, backups and updates
+   works without it. A few jobs need the system itself, such as clearing what Docker keeps or adding a kernel module.
+   For those, turn **Protection mode** off on the app's **Info** tab and restart the app. Only you can do this, and it
+   needs no SSH. [What it means, and how to take it back](ai_manager/DOCS.md#root-access-the-systems-shell).
 
 [DOCS.md](ai_manager/DOCS.md) has the four steps for the token, the first hour, the ports, backups, how to remove it
 and what to do when something is wrong.

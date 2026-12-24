@@ -59,6 +59,40 @@ def test_the_token_is_asked_for_with_the_same_rights_everywhere():
         assert "`workflow`" not in text and ",workflow" not in text
 
 
+@pytest.mark.parametrize("text", [PAGES["README.md"].split("\n## Install\n")[1].split("\n## ")[0], section("Install")])
+def test_the_install_says_what_a_person_does_for_the_operating_system(text):
+    """It is the one step nobody else can do, and people ask whether it takes SSH."""
+    step = " ".join(re.search(r"(?ms)^\d\. (Optional: .+?)(?=^\S|\Z)", text).group(1).split())
+    for words in ("operating system", "**Protection mode** off", "**Info** tab", "Only you can do this", "needs no SSH",
+                  "without it", "take it back"):
+        assert words in step, words
+    assert re.search(r"press \*\*Restart\*\*|restart the app", step)
+
+
+def test_the_app_stores_page_says_what_is_closed():
+    said = " ".join(PAGES["ai_manager/README.md"].split())
+    assert "stays closed to them until you turn **Protection mode** off" in said
+
+
+def test_the_way_with_an_ssh_key_is_complete():
+    """The words of Home Assistant 2026.12's screens and of its operating system, followed on a real machine."""
+    root = section("Root access: the system's shell")
+    assert root.index("**Protection mode** off") < root.index("### With an SSH key instead"), "the easier way comes first"
+    said = " ".join(root.split("### With an SSH key instead")[1].split())
+    for words in ("**Copy key** under **SSH key**", "**Make key** first", "`CONFIG`, in capitals", "`authorized_keys`",
+                  "replaces every key", "**More options** and **Reboot system**", "`ha os import`", "port 22222",
+                  "Take the stick out", "To take it back", "has no `authorized_keys`"):
+        assert words in said, words
+
+
+@pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
+def test_a_link_to_a_chapter_finds_it(name):
+    """GitHub makes the address of a heading from its words: lower case, no punctuation, dashes for spaces."""
+    there = {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in re.findall(r"^#+ (.+)$", DOCS, re.M)}
+    for anchor in re.findall(r"\]\([^)\s]*DOCS\.md#([^)]+)\)", PAGES[name]):
+        assert anchor in there, anchor
+
+
 def test_the_token_says_what_it_makes_and_what_its_end_means():
     token = section("The GitHub token")
     for words in ("does not start without it", "private repository", "four steps", "14 days before"):
