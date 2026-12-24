@@ -45,7 +45,9 @@ until_true() {
         sleep 5
     done
 }
-logged() { docker logs "$1" 2>&1 | grep -qF "$2"; }
+# Not through a pipe: grep leaves at the first match, docker logs then fails when it is still writing, and pipefail
+# makes a "no" of that.
+logged() { grep -qF "$2" <<<"$(docker logs "$1" 2>&1)"; }
 # Saves the key $1 in the app's options on the volume $2, as Home Assistant does. It goes in through standard input, so
 # that no command line holds it.
 key_option() {
