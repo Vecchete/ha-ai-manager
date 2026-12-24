@@ -40,8 +40,9 @@ Google Maps, have their own prices.
 
 **Everything an administrator can, and everything on the machine itself, without asking you first.** The agents run with
 full access. They can read and change your Home Assistant configuration, call any device, install, stop and update apps,
-open your backups and use your GitHub token on your GitHub account. The installation also gives them the operating
-system under Home Assistant, as root: they can read every file on the machine, restart it or erase it.
+open your backups and use your GitHub token on your GitHub account. They also delete files and whole folders without
+asking. The installation gives them the operating system under Home Assistant too, as root: they can read every file on
+the machine, restart it or erase it.
 
 Their instructions tell them to take care, and to ask before they do something risky. An instruction is not a lock. So
 keep a Home Assistant backup somewhere else, before you install.
@@ -50,6 +51,8 @@ To take something back after the installation:
 
 - **The open network ports**: close the ones you don't use. See **The ports**.
 - **Automations that act**: choose **Only look** on the page **Automations**.
+- **Deleting without asking**: tell each agent to ask you before it deletes something. Codex can't ask, so it stops
+  deleting.
 - **Remote control**: sign the agents in with an API key. See **Agents and accounts**.
 - **Your other code on GitHub**: use a separate free account for AI Manager.
 
