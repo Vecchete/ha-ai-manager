@@ -9,8 +9,10 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -64,6 +66,16 @@ def service(tmp_path):
     return repo, first, second
 
 
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """The boot's own time, which only its waits move: how long a git or a call takes on this machine says nothing.
+    The list holds every wait."""
+    waits: list[float] = []
+    monkeypatch.setattr(aim_boot, "time", SimpleNamespace(monotonic=lambda: sum(waits), sleep=waits.append,
+                                                          strftime=time.strftime))
+    return waits
+
+
 def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
     """A boot whose image was tested with the commit *rev*, or names none when *rev* is empty."""
     repo, first, second = service
@@ -89,7 +101,7 @@ def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
     socket = tmp_path / "docker.sock"
     socket.touch()
     boot = aim_boot.Boot(data=data, service_commit=named, service_https=str(repo), service_ssh=str(over_ssh),
-                         retry_every=0.01, retry_for=0.05, container_file=container, skel=skel, docker_socket=socket,
+                         container_file=container, skel=skel, docker_socket=socket,
                          log=lines.append, show=lines.append)
     boot.lines = lines
     return boot
@@ -551,12 +563,11 @@ REFUSED_OPENS = "Your **AI Manager key** does not work. A character of it is wro
     ("", "fatal: Authentication failed for 'https://github.com/x.git/'\n", NO_KEY_OPENS, "Authentication failed"),
     (KEY, DENIED, REFUSED_OPENS, "Permission denied (publickey)"),
     (KEY, NO_KEY_SAYS, REFUSED_OPENS, "Repository not found")])
-def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path, service, github, key, says, opening,
-                                                                      reason):
+def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path, service, github, clock, key, says,
+                                                                      opening, reason):
     boot = refused_boot(tmp_path, service, github, key, says + ADDS)
-    boot.retry_for = 60  # an answer is not tried again
     assert boot.run("tok") == 1
-    assert len(github.calls()) == 1
+    assert len(github.calls()) == 1 and clock == []  # an answer is not tried again
     assert not boot.checkout.exists() and not (boot.app / ".ai-manager.new").exists()
     log = "\n".join(boot.lines)
     for words in ("AI Manager did not start", opening.replace("**", ""), "1. Open the Configuration tab of AI Manager.",
@@ -645,10 +656,12 @@ def test_a_text_that_is_no_key_is_refused_without_asking_github(tmp_path, servic
 
 
 @pytest.mark.parametrize("key", ["", KEY])
-def test_a_new_install_that_cannot_reach_github_tries_again_then_does_not_start(tmp_path, service, github, key):
+def test_a_new_install_that_cannot_reach_github_tries_again_then_does_not_start(tmp_path, service, github, clock,
+                                                                                key):
     boot = refused_boot(tmp_path, service, github, key, UNREACHED + ADDS)
     assert boot.run("tok") == 1
-    assert len(github.calls()) > 1
+    # every 10 seconds for two minutes
+    assert len(github.calls()) == 13 and clock == [10] * 12
     log = " ".join("\n".join(boot.lines).split())
     assert "GitHub did not answer." in log and f"git: {UNREACHED.strip()}" in log
     assert "Check this machine's internet connection." in told(boot)[0]["message"]
@@ -656,7 +669,6 @@ def test_a_new_install_that_cannot_reach_github_tries_again_then_does_not_start(
 
 def test_a_github_that_comes_back_in_time_is_enough(tmp_path, service, github, monkeypatch):
     boot = refused_boot(tmp_path, service, github, KEY, UNREACHED)
-    boot.retry_for = 60
     monkeypatch.setattr(aim_boot.time, "sleep", lambda _seconds: github.answer(""))
     boot.app.mkdir(parents=True)
     boot.service_key()
@@ -737,11 +749,10 @@ def test_a_refused_fetch_says_that_ai_manager_cannot_update_itself(tmp_path, ser
                                               "message": aim_boot.key_notification(why, "x_ai")})]
 
 
-def test_the_start_does_not_wait_for_home_assistant_to_hear_of_updates(tmp_path, service, github):
+def test_the_start_does_not_wait_for_home_assistant_to_hear_of_updates(tmp_path, service, github, clock):
     boot = behind_boot(tmp_path, service, github, "", DENIED, core_fails=True)
-    boot.notice_every, boot.notice_for = 0.01, 0.2  # a start that waited would ask many times
     assert boot.run("tok") == 0 and ("app boot", None) in boot.asked
-    assert len(about_updates(boot)) == 1
+    assert len(about_updates(boot)) == 1 and clock == []
     assert any("could not be told" in line for line in boot.lines)
 
 
@@ -1046,7 +1057,6 @@ def closed_boot(tmp_path, service, info=None, core_fails=0):
     """A boot with Protection mode on: no socket. Home Assistant does not answer the first *core_fails* calls."""
     boot = make_boot(tmp_path, service)
     boot.docker_socket.unlink()
-    boot.notice_every, boot.notice_for = 0.01, 5
     boot.asked = []
 
     def call(path, token, post=None):
@@ -1100,18 +1110,17 @@ def test_a_supervisor_that_cannot_be_asked_refuses(tmp_path, service):
     assert boot.run("tok") == 1 and not list(boot.data.iterdir())
 
 
-def test_home_assistant_is_told_again_until_it_answers(tmp_path, service):
+def test_home_assistant_is_told_again_until_it_answers(tmp_path, service, clock):
     boot = closed_boot(tmp_path, service, core_fails=3)
     assert boot.run("tok") == 1
-    assert len(told(boot)) == 4
+    assert len(told(boot)) == 4 and clock == [10] * 3
     assert not any("could not be told" in line for line in boot.lines)
 
 
-def test_telling_home_assistant_is_given_up_after_its_time(tmp_path, service):
+def test_telling_home_assistant_is_given_up_after_its_time(tmp_path, service, clock):
     boot = closed_boot(tmp_path, service, core_fails=10**9)
-    boot.notice_for = 0.05
     assert boot.run("tok") == 1
-    assert 1 < len(told(boot)) < 20
+    assert len(told(boot)) == 61 and clock == [10] * 60  # every 10 seconds for ten minutes
     assert "could not be told" in boot.lines[-1]
     # the reason is in the log before the waiting starts
     assert "Protection mode is on" in boot.lines[0]
