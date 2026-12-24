@@ -102,8 +102,9 @@ them.
 
 ## The AI Manager key
 
-The app downloads AI Manager and its updates with this key. It is one line that starts with `aim_`. It gives no access
-to your GitHub account or to your Home Assistant. It was made for you, so keep it to yourself.
+The app downloads AI Manager and its updates with this key. It is one line that starts with `aim_`, and it does not
+expire. It gives no access to your GitHub account or to your Home Assistant. It was made for you, so keep it to
+yourself.
 
 **How to get one**: Lucas Vecchete makes a key for each person and sends it personally. Without one, don't install the
 app: it can't start.

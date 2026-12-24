@@ -195,7 +195,7 @@ def test_how_one_gets_a_key_is_told_in_the_documentation():
 def test_the_documentation_says_what_the_key_missing_means_and_how_to_change_it():
     key = " ".join(section("The AI Manager key").split())
     assert key.startswith("The app downloads AI Manager and its updates with this key. It is one line that starts with "
-                          "`aim_`. It gives no access")
+                          "`aim_`, and it does not expire. It gives no access")
     assert key.endswith("paste your key, the whole line, and press **Save**. A new install then needs **Start** on the "
                         "**Info** tab. One that runs needs a restart, which ends what your agents are doing: Home "
                         "Assistant asks at once, or press **Restart** on the **Info** tab when no agent is working.")
