@@ -3,5 +3,5 @@ __pycache__/
 .pytest_cache/
 .venv/
 /build/
-# The service's git bundle, made by the deploy
-/ai_manager/service.bundle
+# The service's commit for an image, written by the build
+/ai_manager/service.commit

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0
+
+**Your AI Manager keeps working. It gets its next updates only with an AI Manager key.** Paste your key into **AI Manager
+key** in the app's **Configuration** tab, press **Save** and restart the app. About the key:
+<https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key>
+
+- New field **AI Manager key** in the **Configuration** tab. AI Manager fetches its program and its updates with it.
+- A new install does not start without a key that works. Its log and a notification say why.
+- The app's image no longer holds a copy of the program. A new install fetches it from GitHub at its first start.
+
 ## 0.9.0
 
 **Before you update: open the app's Info tab and turn Protection mode off.** From this version on AI Manager does not

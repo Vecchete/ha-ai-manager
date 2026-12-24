@@ -122,9 +122,20 @@ def test_the_app_takes_standard_input_and_says_so():
 
 
 def test_the_options_are_the_ones_the_engine_reads():
-    assert CONFIG["options"] == {"log_level": "info"}
-    assert CONFIG["schema"] == {"github_token": "password",
+    assert CONFIG["options"] == {"service_key": "", "log_level": "info"}
+    assert CONFIG["schema"] == {"service_key": "password", "github_token": "password",
                                 "log_level": "list(debug|info|warning|error)"}
+
+
+def test_the_ai_manager_key_is_the_first_field():
+    """Home Assistant shows the fields in the order of the schema."""
+    assert list(CONFIG["schema"])[0] == "service_key" and list(CONFIG["options"])[0] == "service_key"
+    for language, name in (("en", "AI Manager key"), ("pt-BR", "Chave do AI Manager")):
+        translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
+        field = translations["configuration"]["service_key"]
+        assert list(translations["configuration"])[0] == "service_key" and field["name"] == name
+        assert "aim_" in field["description"] and "43" in field["description"]
+        assert "https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key" in field["description"]
 
 
 # Ports of the engine's definitions that never reach the LAN, so the Network section leaves them out: GenieACS's
@@ -578,40 +589,22 @@ def test_the_image_is_thin():
         assert kept in dockerfile, kept
 
 
-def _bundle_step(tmp_path, monkeypatch, *, with_bundle):
-    """Runs the Dockerfile's step that puts AI Manager in the image, in a folder of its own, against a local repository
-    in place of GitHub. The bundle's commit, and the repository's."""
+def test_the_image_holds_no_copy_of_the_engine():
     dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
-    assert "\nCOPY config.yaml service.bundle* /usr/lib/ai-manager/\nRUN cd /usr/lib/ai-manager " in dockerfile
-    step = dockerfile.split("\nCOPY config.yaml service.bundle* /usr/lib/ai-manager/\nRUN ")[1].split("\n\n")[0]
-    image, github = tmp_path / "image", tmp_path / "github"
-    image.mkdir()
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
-
-    def run(*command, cwd=tmp_path):
-        return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=True).stdout
-
-    for key, value in (("user.email", "t@example.com"), ("user.name", "T"),
-                       (f"url.file://{github}.insteadOf", "https://github.com/Vecchete/ai-manager-service.git")):
-        run("git", "config", "--global", key, value)
-    run("git", "init", "-q", "-b", "main", str(github))
-    run("git", "commit", "-q", "--allow-empty", "-m", "the deploy's", cwd=github)
-    if with_bundle:
-        run("git", "bundle", "create", str(image / "service.bundle"), "main", cwd=github)
-    run("git", "commit", "-q", "--allow-empty", "-m", "newer", cwd=github)
-    step = step.replace("/usr/lib/ai-manager", str(image)).replace("/tmp/service", str(tmp_path / "service"))
-    run("bash", "-o", "pipefail", "-c", step.replace("\\\n", " "))
-    assert not (tmp_path / "service").exists()
-    return (run("git", "bundle", "list-heads", str(image / "service.bundle")).split(),
-            run("git", "log", "--format=%H", "main", cwd=github).split())
+    code = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
+    assert "ai-manager-service" not in code and "git clone" not in code and "bundle" not in code
 
 
-def test_the_image_keeps_the_bundle_of_the_deploy(tmp_path, monkeypatch):
-    bundle, (_, deployed) = _bundle_step(tmp_path, monkeypatch, with_bundle=True)
-    assert bundle == [deployed, "refs/heads/main"]
-
-
-def test_an_image_built_without_a_bundle_takes_main_from_github(tmp_path, monkeypatch):
-    """Home Assistant builds the app from this repository, which holds no bundle: the build failed on it."""
-    bundle, (newest, _) = _bundle_step(tmp_path, monkeypatch, with_bundle=False)
-    assert bundle == [newest, "refs/heads/main"]
+@pytest.mark.parametrize("named, builds", [
+    (None, True), ("0123456789abcdef" * 2 + "01234567\n", True), ("main\n", False), ("", False), ("0" * 39, False),
+    ("0" * 41, False), ("0" * 40 + "\nmore\n", False)])
+def test_the_image_refuses_a_commit_file_that_names_no_commit(tmp_path, named, builds):
+    """Runs the Dockerfile's step in a folder of its own. An image built by hand has no such file."""
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    copy = "\nCOPY config.yaml service.commit* /usr/lib/ai-manager/\nRUN "
+    assert copy + "cd /usr/lib/ai-manager " in dockerfile
+    step = dockerfile.split(copy)[1].split("\n\n")[0].replace("/usr/lib/ai-manager", str(tmp_path))
+    if named is not None:
+        (tmp_path / "service.commit").write_text(named, encoding="utf-8")
+    done = subprocess.run(["bash", "-o", "pipefail", "-c", step.replace("\\\n", " ")], capture_output=True, check=False)
+    assert (done.returncode == 0) == builds

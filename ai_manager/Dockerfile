@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.9.0
+ARG BUILD_VERSION=0.10.0
 ARG TTYD_VERSION=1.7.7
 ARG GH_VERSION=2.107.0
 
@@ -79,20 +79,12 @@ RUN case "${BUILD_ARCH}" in amd64) arch=amd64 ;; aarch64) arch=arm64 ;; *) exit 
     && rm "${file}" \
     && gh --version
 
-# The copy of AI Manager the app starts with: a git bundle of its main branch. The deploy puts one in the build
-# context, so its image carries the exact commit it was built with. Any other build, Home Assistant's from this
-# repository or CI's, has none and makes it from GitHub. config.yaml comes along because a COPY needs one file that
-# is there, and a new version of the app then takes a new copy. At the first start the boot step clones the bundle
-# into /data/app/ai-manager, which then updates itself from GitHub.
-COPY config.yaml service.bundle* /usr/lib/ai-manager/
+# The commit of AI Manager that this image was tested with. The program itself is not in the image: each install reads
+# its repository with its own key, and an image that anybody can pull must not carry a copy. A build may name the commit
+# in service.commit. config.yaml comes along because a COPY needs one file that is there.
+COPY config.yaml service.commit* /usr/lib/ai-manager/
 RUN cd /usr/lib/ai-manager \
-    && if [ ! -f service.bundle ]; then \
-        git clone --quiet --bare --single-branch --branch main \
-            https://github.com/Vecchete/ai-manager-service.git /tmp/service \
-        && git -C /tmp/service bundle create "${PWD}/service.bundle" main \
-        && rm -rf /tmp/service; \
-    fi \
-    && git bundle list-heads service.bundle | grep -q ' refs/heads/main$'
+    && if [ -f service.commit ]; then [[ "$(cat service.commit)" =~ ^[0-9a-f]{40}$ ]]; fi
 
 # The agent user: the agents, their terminal and the MCP servers run as it, since Claude Code refuses full
 # access as root. Its home is in the app's data, so it survives updates. The daemon stays root.
