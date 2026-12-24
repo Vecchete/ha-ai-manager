@@ -2,6 +2,8 @@
 
 import os
 import re
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -48,5 +50,60 @@ def test_one_engine_commit_goes_into_both_images_and_is_named_there():
     assert "tests/smoke_image.sh" in commands("build")
 
 
+def step_of(job: str, words: str) -> dict:
+    return next(step for step in RELEASE["jobs"][job]["steps"] if words in str(step.get("run", "")))
+
+
+@pytest.mark.parametrize("job, words", [("prepare", "git ls-remote"), ("test", "git clone")])
+def test_what_needs_the_engine_on_the_runner_reads_it_with_the_key(job, words):
+    """The engine's repository is private. The key is read by the OpenSSH of Ubuntu 26.04, not by that of 24.04."""
+    assert RELEASE["jobs"][job]["runs-on"] == "ubuntu-26.04"
+    step = step_of(job, words)
+    assert step["env"]["SERVICE_KEY"] == "${{ secrets.SERVICE_KEY }}"
+    for line in ('tests/service_ssh.py "$RUNNER_TEMP/service-key"', "GIT_SSH_COMMAND=$ssh",
+                 "repository=$ENGINE_REPOSITORY_SSH", "repository=$ENGINE_REPOSITORY\n"):
+        assert line in step["run"], line
+    assert RELEASE["env"]["ENGINE_REPOSITORY_SSH"] == "ssh://git@ssh.github.com:443/Vecchete/ai-manager-service.git"
+    assert "ai-manager-service" not in str([s.get("with") for s in RELEASE["jobs"][job]["steps"]])
+
+
+def test_the_build_names_the_commit_and_puts_no_copy_of_the_engine_in_the_context():
+    assert 'echo "$ENGINE" > ai_manager/service.commit' in commands("build")
+    assert "bundle" not in commands("build") and "git clone" not in commands("build")
+    smoke = step_of("build", "tests/smoke_image.sh")
+    assert smoke["env"]["SERVICE_KEY"] == "${{ secrets.SERVICE_KEY }}"
+
+
+def test_a_pull_request_from_a_fork_leaves_out_what_needs_the_engine():
+    info = step_of("prepare", "git ls-remote")
+    assert info["env"]["FORK"] == "${{ github.event.pull_request.head.repo.fork }}"
+    assert '[ -n "$engine" ] || [ "$FORK" = true ]' in info["run"]
+    for job, words in (("test", "git clone"), ("build", "service.commit"), ("build", "tests/smoke_image.sh")):
+        assert step_of(job, words)["if"] == "needs.prepare.outputs.engine != ''", words
+
+
+def test_no_step_prints_the_key():
+    for text in (*FILES.values(), (ROOT / "tests" / "smoke_image.sh").read_text(encoding="utf-8")):
+        assert not re.search(r"(echo|printf|cat)[^\n|>]*\$\{?SERVICE_KEY|set -x|cat [^\n]*options\.json\b(?!')", text)
+
+
+@pytest.mark.parametrize("key, code", [("", 0), ("aim_" + "A" * 43, 0), ("not a key", 1)])
+def test_the_workflows_get_a_git_over_ssh_from_the_key(tmp_path, key, code):
+    done = subprocess.run([sys.executable, str(ROOT / "tests" / "service_ssh.py"), str(tmp_path / "k")],
+                          env={**os.environ, "SERVICE_KEY": key}, capture_output=True, text=True, check=False)
+    assert done.returncode == code and "A" * 10 not in done.stdout + done.stderr
+    if key.startswith("aim_"):
+        assert done.stdout == f"{tmp_path / 'k' / 'ssh'}\n" and os.access(tmp_path / "k" / "ssh", os.X_OK)
+    else:
+        assert done.stdout == "" and not (tmp_path / "k").exists()
+
+
 def test_the_smoke_test_can_be_run():
     assert os.access(ROOT / "tests" / "smoke_image.sh", os.X_OK)
+
+
+def test_the_smoke_test_checks_what_the_image_holds_and_a_wrong_key():
+    text = (ROOT / "tests" / "smoke_image.sh").read_text(encoding="utf-8")
+    for words in ("SERVICE_KEY", "/data/options.json", "/usr/lib/ai-manager/service.commit", "-name '*.bundle'",
+                  "-name .git", "with a wrong key it ended with", "merge-base --is-ancestor"):
+        assert words in text, words

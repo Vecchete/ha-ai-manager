@@ -13,11 +13,16 @@ env:
   IMAGE_NAME: ai-manager
   # Lower case: the actions would take the owner's name as it is written.
   REGISTRY_PREFIX: ghcr.io/vecchete
+  # The engine's repository is read with the key in the secret SERVICE_KEY, the same one line a person gets, over SSH.
+  # Without the secret over HTTPS. A pull request from a fork gets no secret: what needs the engine is left out there
+  # when it cannot be read.
   ENGINE_REPOSITORY: https://github.com/Vecchete/ai-manager-service.git
+  ENGINE_REPOSITORY_SSH: ssh://git@ssh.github.com:443/Vecchete/ai-manager-service.git
 
 jobs:
   prepare:
-    runs-on: ubuntu-latest
+    # The OpenSSH of Ubuntu 24.04 cannot read the key.
+    runs-on: ubuntu-26.04
     permissions: {contents: read, packages: read}
     outputs:
       version: ${{ steps.info.outputs.version }}
@@ -33,13 +38,18 @@ jobs:
         id: info
         env:
           PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/release' }}
+          SERVICE_KEY: ${{ secrets.SERVICE_KEY }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: |
           version=$(sed -n 's/^version: *"\(.*\)"/\1/p' ai_manager/config.yaml)
           test -n "$version"
+          ssh=$(python3 tests/service_ssh.py "$RUNNER_TEMP/service-key")
+          repository=$ENGINE_REPOSITORY
+          [ -z "$ssh" ] || { export GIT_SSH_COMMAND=$ssh; repository=$ENGINE_REPOSITORY_SSH; }
           # One commit for both architectures: the tested one when there is such a branch.
-          engine=$(git ls-remote "$ENGINE_REPOSITORY" refs/heads/stable | cut -f1)
-          [ -n "$engine" ] || engine=$(git ls-remote "$ENGINE_REPOSITORY" refs/heads/main | cut -f1)
-          test -n "$engine"
+          engine=$(git ls-remote "$repository" refs/heads/stable | cut -f1) || engine=
+          [ -n "$engine" ] || engine=$(git ls-remote "$repository" refs/heads/main | cut -f1) || engine=
+          [ -n "$engine" ] || [ "$FORK" = true ]
           ref="$REGISTRY_PREFIX/$IMAGE_NAME:$version"
           # A version is never published twice: a changed image needs a new number.
           if [ "$PUBLISH" = true ] && found=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}' 2>/dev/null); then
@@ -57,11 +67,20 @@ jobs:
 
   test:
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with: {repository: Vecchete/ai-manager-service, ref: "${{ needs.prepare.outputs.engine }}", path: engine}
+      - name: The engine, for the tests that compare the app with it
+        if: needs.prepare.outputs.engine != ''
+        env:
+          ENGINE: ${{ needs.prepare.outputs.engine }}
+          SERVICE_KEY: ${{ secrets.SERVICE_KEY }}
+        run: |
+          ssh=$(python3 tests/service_ssh.py "$RUNNER_TEMP/service-key")
+          repository=$ENGINE_REPOSITORY
+          [ -z "$ssh" ] || { export GIT_SSH_COMMAND=$ssh; repository=$ENGINE_REPOSITORY_SSH; }
+          git clone --quiet "$repository" engine
+          git -C engine checkout --quiet "$ENGINE"
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with: {python-version: "3.13"}
       - run: pip install pytest PyYAML
@@ -80,12 +99,10 @@ jobs:
       # A first start downloads several GB, more than a hosted runner has to spare beside its own tools.
       - name: Make room
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
-      - name: Bundle the engine at the chosen commit
+      - name: Name the engine commit of the image
+        if: needs.prepare.outputs.engine != ''
         env: {ENGINE: "${{ needs.prepare.outputs.engine }}"}
-        run: |
-          git clone --quiet --bare "$ENGINE_REPOSITORY" "$RUNNER_TEMP/engine"
-          git -C "$RUNNER_TEMP/engine" update-ref refs/heads/main "$ENGINE"
-          git -C "$RUNNER_TEMP/engine" bundle create "$GITHUB_WORKSPACE/ai_manager/service.bundle" main
+        run: echo "$ENGINE" > ai_manager/service.commit
       - id: build
         uses: home-assistant/builder/actions/build-image@7412f0023ea9b6e58e8bb5059f1660f51376f49a # 2026.09.0
         with:
@@ -102,7 +119,9 @@ jobs:
           load: ${{ needs.prepare.outputs.publish != 'true' }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
       - name: Start the image and check it
+        if: needs.prepare.outputs.engine != ''
         env:
+          SERVICE_KEY: ${{ secrets.SERVICE_KEY }}
           REF: ${{ needs.prepare.outputs.publish == 'true' && format('{0}@{1}', matrix.image, steps.build.outputs.digest) || format('{0}:candidate-{1}', matrix.image, github.sha) }}
         run: tests/smoke_image.sh "$REF" "${{ needs.prepare.outputs.engine }}" "${{ matrix.arch }}"
 

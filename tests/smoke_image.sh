@@ -5,6 +5,9 @@
 #
 #   tests/smoke_image.sh IMAGE ENGINE_COMMIT amd64|aarch64
 #
+# IMAGE has to name ENGINE_COMMIT in its service.commit. The AI Manager key comes from the variable SERVICE_KEY, and
+# goes into the app's options. It is never printed.
+#
 # Every container, network and volume it makes starts with "aim-smoke" and is removed at the end.
 set -euo pipefail
 
@@ -14,9 +17,9 @@ home=/data/home
 log=$home/.local/share/ai-manager/logs/ai-manager-update.log
 
 clean() {
-    docker rm -f "$name" "$name-bare" "$name-closed" >/dev/null 2>&1 || true
+    docker rm -f "$name" "$name-bare" "$name-closed" "$name-wrong" >/dev/null 2>&1 || true
     docker network rm "$name-ingress" >/dev/null 2>&1 || true
-    docker volume rm "$name-data" "$name-bare-data" "$name-closed-data" >/dev/null 2>&1 || true
+    docker volume rm "$name-data" "$name-bare-data" "$name-closed-data" "$name-wrong-data" >/dev/null 2>&1 || true
 }
 finish() {
     status=$?
@@ -43,6 +46,12 @@ until_true() {
     done
 }
 logged() { docker logs "$1" 2>&1 | grep -qF "$2"; }
+# Saves the key $1 in the app's options on the volume $2, as Home Assistant does. It goes in through standard input, so
+# that no command line holds it.
+key_option() {
+    SERVICE_KEY=$1 python3 -c 'import json, os; print(json.dumps({"service_key": os.environ["SERVICE_KEY"]}))' |
+        docker run --rm -i -v "$2:/data" --entrypoint sh "$image" -c 'cat >/data/options.json'
+}
 inside() { docker exec "$name" "$@"; }
 agent() { inside runuser -u agent -- env HOME="$home" PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" "$@"; }
 answers() { inside curl -sk -o /dev/null --max-time 5 "$1"; }
@@ -58,11 +67,27 @@ held=$(docker run --rm -v "$name-closed-data:/data" --entrypoint ls "$image" -A 
 [ -z "$held" ] || fail "a refused start left in /data: $held"
 
 step "what the image holds"
-bundled=$(docker run --rm --entrypoint git "$image" bundle list-heads /usr/lib/ai-manager/service.bundle | cut -d' ' -f1)
-[ "$bundled" = "$engine" ] || fail "the image carries the engine $bundled, not $engine"
+named=$(docker run --rm --entrypoint cat "$image" /usr/lib/ai-manager/service.commit)
+[ "$named" = "$engine" ] || fail "the image names the engine $named, not $engine"
+# No bundle, no checkout and no copy of the service's files.
+copies=$(docker run --rm --entrypoint find "$image" / -xdev \
+    \( -name '*.bundle' -o -name .git -o -name container-contract -o -name mcp-servers \))
+[ -z "$copies" ] || fail "the image carries a copy of the service: $copies"
 docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; chromium --version; nginx -v; tshark --version >/dev/null'
 
+step "with a key that GitHub does not know it does not start"
+wrong=aim_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+key_option "$wrong" "$name-wrong-data"
+status=0
+timeout 300 docker run --name "$name-wrong" -v "$name-wrong-data:/data" -v /var/run/docker.sock:/run/docker.sock \
+    "$image" >/dev/null 2>&1 || status=$?
+[ "$status" -eq 1 ] || fail "with a wrong key it ended with $status, not 1"
+logged "$name-wrong" "AI Manager does not start: the AI Manager key does not work." || fail "the log does not say why"
+docker run --rm -v "$name-wrong-data:/data" --entrypoint test "$image" ! -e /data/app/ai-manager ||
+    fail "a refused key left a checkout"
+
 step "a first start, on an ordinary network"
+key_option "${SERVICE_KEY:-}" "$name-data"
 docker run -d -i --name "$name" -e TZ=Pacific/Auckland -v "$name-data:/data" \
     -v /var/run/docker.sock:/run/docker.sock "$image" >/dev/null
 until_true 1500 logged "$name" "update ended (rc="
@@ -70,6 +95,8 @@ logged "$name" "update ended (rc=0)" || fail "the first update failed"
 if inside grep -E 'WARNING:.*(fail|download)|\.\.\. failed' "$log"; then
     fail "the first update reports a failure"
 fi
+
+agent git -C /data/app/ai-manager merge-base --is-ancestor "$engine" HEAD || fail "the checkout is older than $engine"
 
 step "the programs of a new install"
 for tool in claude codex agy; do
@@ -150,6 +177,7 @@ docker stop -t 60 "$name" >/dev/null
 [ $((SECONDS - started)) -lt 30 ] || fail "stopping took $((SECONDS - started)) seconds"
 
 step "it starts without any standard input, and stays"
+key_option "${SERVICE_KEY:-}" "$name-bare-data"
 docker run -d --name "$name-bare" -v "$name-bare-data:/data" -v /var/run/docker.sock:/run/docker.sock "$image" >/dev/null
 until_true 900 docker exec "$name-bare" pgrep -f aim_stdin.py
 sleep 10
