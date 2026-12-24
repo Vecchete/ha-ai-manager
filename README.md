@@ -16,6 +16,8 @@ Five things to ask it:
 
 ## What you need
 
+- An **AI Manager key**, sent to you personally.
+  [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 - **Home Assistant OS** with Home Assistant 2026.12 or newer, on a 64-bit machine: a Raspberry Pi 4 or 5, a mini PC
   or a virtual machine.
 - On a PC or a virtual machine, a processor with **AVX**. A virtual machine needs the processor type of its host.
@@ -23,7 +25,6 @@ Five things to ask it:
   code. 8 GB is recommended and gets everything. At rest, a machine with 4 GB then uses about 2.2 GB, Home Assistant
   included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
-- An **AI Manager key**, sent to you personally. See [The AI Manager key](#the-ai-manager-key).
 - **Internet**, a free **GitHub account**, and a paid plan or an API key of **Claude**, **ChatGPT** or **Google**.
 
 ## What it costs, what it may do, what leaves your house
@@ -59,10 +60,11 @@ Do all eight steps, in this order. None is optional.
    Repositories**.
 2. Install **AI Manager**. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
-   does not start without either of them. See [The AI Manager key](#the-ai-manager-key). With the token, AI Manager
-   makes one **private repository, `my-house`**, on your own GitHub account: the main place for what it knows about
-   your house, your own rules for the agents, your scripts, and passwords encrypted with a key that never leaves your
-   machine.
+   does not start without either of them.
+   [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
+   With the token, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place
+   for what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key
+   that never leaves your machine.
    [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
    the agents' SSH key.
@@ -80,11 +82,8 @@ token, the first hour, the ports, backups, how to remove it and what to do when 
 
 ## The AI Manager key
 
-AI Manager fetches its program and its updates with a key of its own: `aim_` and 43 more characters. Lucas Vecchete
-makes one for each person and sends it to them personally. It was made for one install.
-
-It lets AI Manager read its own program. It opens nothing else: not your GitHub account and not your house. Keep it to
-yourself. [DOCS.md](ai_manager/DOCS.md#the-ai-manager-key) says what happens without it and how to change it.
+The app downloads AI Manager and its updates with a key that is sent to you personally.
+[How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 
 ## Two projects
 
@@ -93,7 +92,7 @@ yourself. [DOCS.md](ai_manager/DOCS.md#the-ai-manager-key) says what happens wit
 | **AI Manager** (this repository) | The app: the image, the services, the terminal and the screen in Home Assistant | Home Assistant's app updates |
 | **AI Manager Service** | What runs in it: agents, accounts, tools, instructions and the settings page | By itself, from its private repository |
 
-The image holds no copy of the service, only the name of the commit it was tested with. The first start fetches the
+The image holds no copy of the service, only the name of the commit it was tested with. The first start downloads the
 service with the AI Manager key into `/data/app/ai-manager`, which then follows its repository. A version that needs
 more than the image offers (`container-contract`) waits for an app update.
 

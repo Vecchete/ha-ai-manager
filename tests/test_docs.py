@@ -157,40 +157,59 @@ def test_a_key_that_an_older_version_left_on_the_system_can_be_taken_off():
         assert words in said, words
 
 
-ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key"
+ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key"
+HOW_TO = f"[How to get a key]({ABOUT_KEY})"
+NEEDS = {"README.md": "## What you need\n", "ai_manager/README.md": "**You need**\n", "ai_manager/DOCS.md": "## What you need\n"}
 
 
-@pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
-def test_the_key_is_named_among_what_somebody_needs(name):
-    said = " ".join(PAGES[name].split())
-    assert re.search(r"AI Manager key(\*\*|\]\([^)]*\)), sent to you personally", said)
+@pytest.mark.parametrize("name", NEEDS)
+def test_the_key_comes_first_among_what_somebody_needs(name):
+    first = PAGES[name].split(NEEDS[name])[1].lstrip().split("\n- ")[0]
+    said = " ".join(first.split()).replace("**", "")
+    assert said == f"- An AI Manager key, sent to you personally. {HOW_TO}."
 
 
-def test_where_the_key_comes_from_is_told_in_one_place():
-    """The messages of the app link to this heading of the README. Every other page does too, or names the section."""
-    told = " ".join(PAGES["README.md"].split("\n## The AI Manager key\n")[1].split("\n## ")[0].split())
-    for words in ("Lucas Vecchete makes one for each person", "sends it to them personally", "for one install",
-                  "not your GitHub account and not your house"):
+def test_how_one_gets_a_key_is_told_in_the_documentation():
+    """The field sends people to the Documentation tab, and every link of the app and its pages leads there."""
+    told = " ".join(section("The AI Manager key").split())
+    for words in ("Lucas Vecchete makes a key for each person and sends it personally. Without one, don't install the "
+                  "app: it can't start.", "Never put a key into a GitHub issue", "which everybody can read",
+                  "no access to your GitHub account or to your Home Assistant"):
         assert words in told, words
-    assert [name for name, text in PAGES.items() if "Lucas" in text] == ["README.md"]
-    assert ABOUT_KEY in DOCS and ABOUT_KEY in PAGES["ai_manager/README.md"] and ABOUT_KEY in PAGES["ai_manager/CHANGELOG.md"]
+    assert [name for name, text in PAGES.items() if "Lucas" in text] == ["ai_manager/DOCS.md"]
+    assert re.search(r"(?m)^## The AI Manager key$", DOCS) and re.search(r"(?m)^## The GitHub token$", DOCS)
+    short = PAGES["README.md"].split("\n## The AI Manager key\n")[1].split("\n## ")[0]
+    assert HOW_TO in short and len(short.strip().splitlines()) <= 3
+    for name, text in PAGES.items():
+        links = re.findall(r"\]\(([^)]*the-ai-manager-key)\)", text)
+        assert links and set(links) == {ABOUT_KEY}, name
 
 
 def test_the_documentation_says_what_the_key_missing_means_and_how_to_change_it():
     key = " ".join(section("The AI Manager key").split())
-    for words in ("A new install does not start", "keeps working", "gets no updates", "**Update** page",
-                  "**Configuration** tab, press **Save** and restart the app"):
+    for words in ("A new install does not start", "keeps working", "your AI tools still update", "no fixes, nothing new",
+                  "**Update** page", "Clear **AI Manager key**", "press **Save**", "when no agent is working"):
         assert words in key, words
-    assert "**Home Assistant says that AI Manager gets no updates**" in section("Problems")
+    assert "taken back" not in key
+    problem = " ".join(section("Problems").split())
+    assert "**Home Assistant says that AI Manager can't update itself**" in problem
+    assert "AI Manager itself stays at its version" in " ".join(section("Updates").split())
 
 
-def test_the_first_entry_of_the_changelog_says_first_what_to_do():
+def test_the_newest_entry_of_the_changelog_opens_with_what_to_do():
     newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
-    assert newest.split(" ", 1)[1].startswith("**Your AI Manager keeps working. It gets its next updates only with")
+    assert newest.split(" ", 1)[1].startswith("**AI Manager now needs an AI Manager key to update itself.** Everything "
+                                              "keeps working and your AI tools still update")
+    for words in ("no fixes, nothing new", "**Configuration** tab", "**Save**", "**Restart** when no agent is working"):
+        assert words in newest, words
 
 
-def test_the_private_repository_has_no_link():
-    assert "github.com/Vecchete/ai-manager-service)" not in PAGES["README.md"]
+@pytest.mark.parametrize("name", PAGES)
+def test_no_link_leads_to_the_private_repository(name):
+    assert not re.search(r"(\]\(|<)https://github\.com/Vecchete/ai-manager-service", PAGES[name])
+
+
+def test_the_two_projects_say_that_one_is_private():
     assert "private repository" in PAGES["README.md"].split("\n## Two projects\n")[1].split("\n## ")[0]
 
 

@@ -10,10 +10,11 @@ what it knows about your house in a private repository, `my-house`, on your GitH
 
 **You need**
 
+- An AI Manager key, sent to you personally.
+  [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 - Home Assistant OS with Home Assistant 2026.12 or newer, on a 64-bit machine. A PC or virtual machine needs a
   processor with AVX.
 - 4 GB of memory works, without the heavy tools. 8 GB is recommended.
-- An [AI Manager key](https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key), sent to you personally.
 - A free GitHub account, and a token of it. The app does not start without the key and the token.
 - A paid plan or an API key of Claude, ChatGPT or Google.
 

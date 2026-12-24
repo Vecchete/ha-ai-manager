@@ -2,13 +2,14 @@
 
 ## 0.10.0
 
-**Your AI Manager keeps working. It gets its next updates only with an AI Manager key.** Paste your key into **AI Manager
-key** in the app's **Configuration** tab, press **Save** and restart the app. About the key:
-<https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key>
+**AI Manager now needs an AI Manager key to update itself.** Everything keeps working and your AI tools still update,
+but without a key AI Manager itself stays at its version: no fixes, nothing new. Open the **Configuration** tab of the
+app, paste your key into **AI Manager key** and press **Save**. Press **Restart** when no agent is working.
+[How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key)
 
-- New field **AI Manager key** in the **Configuration** tab. AI Manager fetches its program and its updates with it.
+- New field **AI Manager key** in the **Configuration** tab. The app downloads AI Manager and its updates with it.
 - A new install does not start without a key that works. Its log and a notification say why.
-- The app's image no longer holds a copy of the program. A new install fetches it from GitHub at its first start.
+- The app's image no longer holds a copy of AI Manager. A new install downloads it at its first start.
 
 ## 0.9.0
 
@@ -131,7 +132,7 @@ Everything is managed from the admin page now, and the page does a lot more.
 
 The app and the application are now two projects, and the page is new.
 
-- The application is [AI Manager Service](https://github.com/Vecchete/ai-manager-service), in its own
+- The application is AI Manager Service, in its own
   repository. This app is the container around it: the image, the services, the terminal and the screen in
   Home Assistant. The service updates itself, once a day unless `app_update_hours` says otherwise.
 - The screen in Home Assistant has two tabs: **Terminal** and **Admin**. Admin is the new admin page:

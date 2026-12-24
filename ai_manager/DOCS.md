@@ -19,6 +19,8 @@ You can ask in your own language. The house instructions are written in English 
 
 ## What you need
 
+- An **AI Manager key**, sent to you personally.
+  [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 - **Home Assistant OS** with Home Assistant 2026.12 or newer, on a 64-bit machine: a Raspberry Pi 4 or 5, a mini PC
   or a virtual machine.
 - On a PC or a virtual machine, a processor with **AVX**. A virtual machine needs the processor type of its host.
@@ -27,7 +29,6 @@ You can ask in your own language. The house instructions are written in English 
   included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
 - **Internet**, all the time.
-- An **AI Manager key**, sent to you personally. See **The AI Manager key**.
 - A free **GitHub account**.
 - A paid plan or an API key for at least one of **Claude**, **ChatGPT** or **Google**.
 
@@ -101,18 +102,23 @@ them.
 
 ## The AI Manager key
 
-AI Manager fetches its program and its updates with a key of its own: `aim_` and 43 more characters. It was made for
-you, for one install. It opens nothing else: not your GitHub account and not your house. Keep it to yourself.
-[Where the key comes from](https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key).
+The app downloads AI Manager and its updates with it. The key is one line that starts with `aim_`. It gives no access
+to your GitHub account or to your Home Assistant. It was made for you, so keep it to yourself.
 
-When the key is missing, mistyped or taken back:
+**How to get one**: Lucas Vecchete makes a key for each person and sends it personally. Without one, don't install the
+app: it can't start.
+
+**Never put a key into a GitHub issue**, which everybody can read.
+
+Without a key that works:
 
 - **A new install does not start.** Its log and a notification say why.
-- **An install that already runs keeps working** at the version it has. It gets no updates. Home Assistant tells you
-  with a notification, and the **Update** page says so.
+- **An install that already runs keeps working** and your AI tools still update, but AI Manager itself stays at its
+  version: no fixes, nothing new. The **Update** page says so, and Home Assistant tells you with a notification.
 
-**To change the key**, open **Settings > Apps > AI Manager**, paste it into **AI Manager key** in the
-**Configuration** tab, press **Save** and restart the app.
+**To put in or change the key**, open **Settings > Apps > AI Manager** and the **Configuration** tab. Clear **AI
+Manager key**, paste your key, the whole line, and press **Save**. Home Assistant then asks whether to restart the app.
+A restart ends what your agents are doing, so restart when no agent is working.
 
 ## The GitHub token
 
@@ -333,8 +339,9 @@ Two things update.
 
 - **The app**. Home Assistant downloads a ready-made image and restarts the app by itself, because the installation
   turned **Auto update** on.
-- **AI Manager inside it**, with the agents and their tools. It gets its own new versions with your AI Manager key.
-  It looks for something new every two hours and updates
+- **AI Manager inside it**, with the agents and their tools. It gets its own new versions with your AI Manager key:
+  without a key that works, your AI tools still update, but AI Manager itself stays at its version. It looks for
+  something new every two hours and updates
   everything once a day, behind the other work of your machine. On the **Update** page you choose **Tested updates**
   (the normal choice), **Newest**, for people who help to test, or **Off**. **Update now** does it at once. The page
   says why an update did not go through. When a new version does not work, AI Manager goes back to the one before.
@@ -449,8 +456,9 @@ What stays, for you to remove if you want:
 - **The app stops right after its start**, or after an update: Protection mode is on, or it is a new install that has
   no working AI Manager key or cannot reach GitHub. The app's log says which. For Protection mode, turn it off on the
   **Info** tab, under **Controls**, and press **Start**. For the key, see **The AI Manager key**.
-- **Home Assistant says that AI Manager gets no updates**: your AI Manager key is missing or no longer works. AI Manager
-  keeps working as it is. See **The AI Manager key**.
+- **Home Assistant says that AI Manager can't update itself**: the AI Manager key is missing or does not work.
+  Everything keeps working and your AI tools still update, but AI Manager itself gets no fixes and nothing new. See
+  **The AI Manager key**.
 - **The app does not start and Home Assistant names a port**: another app uses that port. Open **Settings > System >
   Repairs** and choose **Clear port configuration**, which starts AI Manager without it. Or give the port another
   number under **Network**, and press **Start**.
