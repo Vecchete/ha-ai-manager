@@ -12,7 +12,7 @@ import sys
 from conftest import ROOT
 
 #: A test of the suite that runs `git init` and `git commit` in a folder of its own.
-A_GIT_TEST = "tests/test_app_files.py::test_the_image_keeps_the_bundle_of_the_deploy"
+A_GIT_TEST = "tests/test_boot.py::test_a_checkout_behind_the_image_moves_forward"
 
 
 def test_a_tests_git_works_in_its_own_folder_whatever_git_started_the_suite(tmp_path):

@@ -2,16 +2,19 @@
 
 It runs as root, once per container start, as the init-ai-manager oneshot. It looks first whether the system under Home
 Assistant is open to the app: without that the app does not start. AI Manager itself, the engine, is a git
-checkout in /data/app/ai-manager that updates itself from GitHub. The image only seeds that checkout from the bundle
-it carries, keeps it from being older than the image or newer than the image can serve, and gives it what only root
-can: the folders and their owners, the certificate of the LAN ports, and what the Supervisor says about this app.
+checkout in /data/app/ai-manager that updates itself from GitHub. The image holds no copy of it, only the name of the
+commit it was tested with. The boot clones the checkout at the first start, keeps it from being older than the image or
+newer than the image can serve, and gives it what only root can: the folders and their owners, the key that reads the
+engine's repository, the certificate of the LAN ports, and what the Supervisor says about this app.
 
-Every step is idempotent and a step that fails is logged and does not stop the next. Two things end in an exit code: a
-system that is closed, because Protection mode is on, and a wrong command line.
+Every step is idempotent and a step that fails is logged and does not stop the next. Three things end in an exit code:
+a system that is closed, because Protection mode is on, a new install that cannot fetch the engine, and a wrong
+command line.
 """
 
 from __future__ import annotations
 
+import base64
 import ipaddress
 import json
 import os
@@ -20,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import time
 import urllib.error
 import urllib.request
@@ -28,8 +32,31 @@ from pathlib import Path
 from typing import Any, Callable
 
 AGENT = "agent"
-SERVICE_URL = "https://github.com/Vecchete/ai-manager-service.git"
+SERVICE_HTTPS = "https://github.com/Vecchete/ai-manager-service.git"
+# Port 443, which home networks let through.
+SERVICE_SSH = "ssh://git@ssh.github.com:443/Vecchete/ai-manager-service.git"
 BRANCH = "main"
+# The AI Manager key: "aim_" and the 32 bytes of an ed25519 private key in base64url.
+SERVICE_KEY = re.compile(r"aim_[A-Za-z0-9_-]{43}")
+# What stands before those 32 bytes in a PKCS#8 file, which ssh reads as it is.
+PKCS8_ED25519 = bytes.fromhex("302e020100300506032b657004220420")
+# GitHub's published host keys: https://api.github.com/meta
+GITHUB_HOST_KEYS = (
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+    "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5"
+    "N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=",
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK"
+    "6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV"
+    "1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6"
+    "XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqN"
+    "j4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=",
+)
+# What git says when GitHub answered and said no. Anything else is the network's.
+REFUSED_BY_GITHUB = ("Permission denied (publickey)", "Repository not found", "could not read Username",
+                     "Authentication failed")
+# Lines git adds to every failure over ssh, which say nothing about this one.
+GIT_ADDS = ("fatal: Could not read from remote repository.", "Please make sure you have the correct access rights",
+            "and the repository exists.")
 PATH = "/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # `app boot` connects my-house and clones the extra skills over the network. s6 has no timeout of its own here (Home
 # Assistant's base images set S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0), so this is the only guard: far longer than a cold
@@ -78,14 +105,91 @@ access".
 
 
 def notice(slug: str) -> str:
-    """The notification's text, in Markdown. Without the app's slug its page cannot be linked."""
-    where = f"[AI Manager in Settings, Apps](/config/app/{slug}/info)" if slug else "**Settings > Apps > AI Manager**"
+    """The notification's text, in Markdown."""
+    where = app_link(slug)
     return ("**Protection mode** is on, and AI Manager does not start with it: its agents need the operating system "
             "under Home Assistant. Only you can turn it off:\n\n"
             f"1. Open {where}.\n"
             "2. Under **Controls**, turn **Protection mode** off.\n"
             "3. Press **Start**.\n\n"
             "The **Documentation** tab there says what this gives the agents, under **Root access**.")
+
+
+# Why a new install has no program and does not start: what is wrong, what it means, what to do. The app's log and Home
+# Assistant's notification say these words. {where} is the app's page.
+NO_SERVICE_NOTICE_ID = "ai_manager_service_key"
+ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key"
+PASTE_KEY = ("Open {where}.",
+             "On the **Configuration** tab, paste your key into **AI Manager key** and press **Save**.",
+             "On the **Info** tab, press **Start**.")
+NO_SERVICE: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "no key": ("it has no AI Manager key", "It fetches its program with that key.", PASTE_KEY),
+    "refused": ("the AI Manager key does not work",
+                "Check that the whole key is there: aim_ and 43 more characters.", PASTE_KEY),
+    "not reached": ("it cannot reach GitHub", "It fetches its program from GitHub at the first start.",
+                    ("Check that this machine has internet.", "Open {where}.", "On the **Info** tab, press **Start**.")),
+}
+
+
+def no_service_page(why: str) -> str:
+    """The text for the app's log."""
+    wrong, means, steps = NO_SERVICE[why]
+    rule = "-" * 72
+    listed = [textwrap.fill(step.format(where="Settings > Apps > AI Manager").replace("**", ""), 72,
+                            initial_indent=f"  {number}. ", subsequent_indent="     ")
+              for number, step in enumerate(steps, 1)]
+    return "\n".join([rule, textwrap.fill(f"AI Manager does not start: {wrong}.", 72), "", textwrap.fill(means, 72), "",
+                      *listed, "", "About the key:", ABOUT_KEY, rule])
+
+
+def no_service_notice(why: str, slug: str) -> str:
+    """The notification's text, in Markdown."""
+    wrong, means, steps = NO_SERVICE[why]
+    listed = [f"{number}. {step.format(where=app_link(slug))}" for number, step in enumerate(steps, 1)]
+    return "\n".join([f"AI Manager does not start: {wrong}. {means}", "", *listed, "", f"[About the key]({ABOUT_KEY})"])
+
+
+def key_files(folder: Path, key: str) -> dict[str, tuple[str, int]]:
+    """What the key folder holds for *key*: each file's text and mode."""
+    pem = base64.b64encode(PKCS8_ED25519 + base64.urlsafe_b64decode(key.removeprefix("aim_") + "=")).decode("ascii")
+    hosts = "".join(f"[ssh.github.com]:443 {host_key}\n" for host_key in GITHUB_HOST_KEYS)
+    # git takes OpenSSH's options from a command by its name, so the file is called ssh.
+    ssh = (f"#!/bin/sh\nexec ssh -F /dev/null -i {folder}/key -o IdentitiesOnly=yes -o IdentityAgent=none "
+           "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "
+           f'-o StrictHostKeyChecking=yes -o UserKnownHostsFile={folder}/known_hosts "$@"\n')
+    return {"key": (f"-----BEGIN PRIVATE KEY-----\n{pem}\n-----END PRIVATE KEY-----\n", 0o600),
+            "known_hosts": (hosts, 0o644), "ssh": (ssh, 0o755)}
+
+
+def write_key_folder(folder: Path, key: str) -> bool:
+    """Write the folder through which git reads the engine's repository with *key*, or remove it when *key* is none.
+    Only what differs is written. The result says whether the folder is there."""
+    if not SERVICE_KEY.fullmatch(key):
+        if folder.is_dir():
+            shutil.rmtree(folder)
+        return False
+    folder.mkdir(parents=True, exist_ok=True)
+    if folder.stat().st_mode & 0o777 != 0o700:
+        folder.chmod(0o700)
+    for name, (text, mode) in key_files(folder, key).items():
+        path = folder / name
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            path.touch(mode=0o600)
+            path.write_text(text, encoding="utf-8")
+        if path.stat().st_mode & 0o777 != mode:
+            path.chmod(mode)
+    return True
+
+
+def git_line(said: str) -> str:
+    """The line of git's complaint that says what is wrong."""
+    lines = [line.strip() for line in said.splitlines() if line.strip()]
+    return ([line for line in lines if line not in GIT_ADDS] or lines or ["git said nothing"])[-1]
+
+
+def app_link(slug: str) -> str:
+    """The app's page in Markdown. Without the app's slug it cannot be linked."""
+    return f"[AI Manager in Settings, Apps](/config/app/{slug}/info)" if slug else "**Settings > Apps > AI Manager**"
 
 
 def say(message: str) -> None:
@@ -102,7 +206,12 @@ class Boot:
     """Everything the boot reads and writes sits under these paths, so a test runs it in a temporary folder."""
 
     data: Path = Path("/data")
-    bundle: Path = Path("/usr/lib/ai-manager/service.bundle")
+    service_commit: Path = Path("/usr/lib/ai-manager/service.commit")
+    service_https: str = SERVICE_HTTPS
+    service_ssh: str = SERVICE_SSH
+    # A new install that cannot reach GitHub tries again: how often, and for how long.
+    retry_every: float = 10
+    retry_for: float = 120
     container_file: Path = Path("/etc/ai-manager/container.json")
     skel: Path = Path("/etc/skel")
     supervisor_url: str = "http://supervisor"
@@ -138,6 +247,10 @@ class Boot:
     @property
     def checkout(self) -> Path:
         return self.app / "ai-manager"
+
+    @property
+    def key_folder(self) -> Path:
+        return self.app / "service-key"
 
     @property
     def engine_state(self) -> Path:
@@ -278,36 +391,93 @@ class Boot:
                 "contract": contract if isinstance(contract, int) and not isinstance(contract, bool) else 0,
                 "fronted": fronted}
 
-    def bundle_commit(self) -> str:
-        """The commit of main in the image's bundle, or an empty string."""
-        if not self.bundle.is_file():
+    def image_commit(self) -> str:
+        """The engine's commit the image was tested with, or an empty string."""
+        try:
+            text = self.service_commit.read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
             return ""
-        result = subprocess.run(["git", "bundle", "list-heads", str(self.bundle)], capture_output=True, text=True,
-                                timeout=60, check=False)
-        for line in result.stdout.splitlines():
-            commit, _space, ref = line.partition(" ")
-            if ref.strip() == f"refs/heads/{BRANCH}":
-                return commit
-        return ""
+        return text if re.fullmatch(r"[0-9a-f]{40}", text) else ""
 
-    def seed(self, commit: str) -> bool:
-        """Clone the bundle into the checkout, as the agent user, through a folder that only a whole clone replaces."""
+    def key_text(self) -> str:
+        return str(self.options().get("service_key") or "").strip()
+
+    def service_key(self) -> None:
+        """Write or remove the key folder, as the option says, for the agent user."""
+        if write_key_folder(self.key_folder, self.key_text()):
+            for path in (self.key_folder, *self.key_folder.iterdir()):
+                if not self.owned(path):
+                    self.chown(path)
+
+    def source(self) -> tuple[str, list[str]]:
+        """Where the engine's commits come from, and what git needs to get them."""
+        ssh = self.key_folder / "ssh"
+        if ssh.is_file():
+            return self.service_ssh, ["-c", f"core.sshCommand={ssh}"]
+        return self.service_https, []
+
+    def reach(self, *args: str, cwd: Path | None = None) -> str | None:
+        """A git command that talks to GitHub: None when it worked, else what git said."""
+        try:
+            done = self.git(*args, cwd=cwd)
+        except subprocess.TimeoutExpired:
+            return f"git did not finish in {GIT_TIMEOUT} seconds"
+        return None if done.returncode == 0 else done.stderr
+
+    def clone(self, staging: Path) -> str:
+        """Clone the engine into *staging*. Returns why it could not, a key of NO_SERVICE, or an empty string."""
+        key = self.key_text()
+        if key and not SERVICE_KEY.fullmatch(key):
+            return "refused"
+        url, config = self.source()
+        end = time.monotonic() + self.retry_for
+        while True:
+            if staging.exists():
+                shutil.rmtree(staging)
+            # --config of a clone stays in the clone, so later fetches use the key too.
+            said = self.reach("clone", "--quiet", "--no-checkout", "--branch", BRANCH, *config, url, str(staging))
+            if said is None:
+                return ""
+            refused = any(words in said for words in REFUSED_BY_GITHUB)
+            if refused or time.monotonic() >= end:
+                self.log(f"git: {git_line(said)}")
+                return ("refused" if key else "no key") if refused else "not reached"
+            time.sleep(self.retry_every)
+
+    def seed(self, commit: str) -> str:
+        """Clone the engine into the checkout, as the agent user, through a folder that only a whole clone replaces.
+        The checkout starts at the image's *commit*, else at the tested branch, else at main."""
         staging = self.app / ".ai-manager.new"
-        if staging.exists():
-            shutil.rmtree(staging)
-        self.git("clone", "--quiet", "--branch", BRANCH, str(self.bundle), str(staging), check=True)
-        self.git("remote", "set-url", "origin", SERVICE_URL, cwd=staging, check=True)
+        why = self.clone(staging)
+        if why:
+            return why
+        start = next((rev for rev in (commit, "origin/stable")
+                      if rev and self.git("cat-file", "-e", f"{rev}^{{commit}}", cwd=staging).returncode == 0),
+                     f"origin/{BRANCH}")
+        self.git("reset", "--quiet", "--hard", start, cwd=staging, check=True)
         if self.checkout.exists() or self.checkout.is_symlink():
             aside = self.app / f"ai-manager.broken-{time.strftime('%Y%m%d-%H%M%S')}"
             self.checkout.rename(aside)
             self.log(f"the checkout was not usable, kept as {aside}")
         staging.rename(self.checkout)
         self.chown(self.checkout, recursive=True)
-        self.log(f"seeded the checkout from the image at {commit[:12]}")
-        return True
+        head = self.git("rev-parse", "HEAD", cwd=self.checkout).stdout.strip()
+        self.log(f"fetched AI Manager from GitHub, at {head[:12]}")
+        return "seeded"
 
     def has_commit(self, commit: str) -> bool:
         return self.git("cat-file", "-e", f"{commit}^{{commit}}", cwd=self.checkout).returncode == 0
+
+    def fetch_commit(self, commit: str) -> bool:
+        """Get the image's *commit* into a checkout that does not have it. A reference of its own keeps it off main."""
+        url, config = self.source()
+        said = self.reach(*config, "fetch", "--quiet", url, f"+refs/heads/{BRANCH}:refs/aim-image/{BRANCH}",
+                          cwd=self.checkout)
+        if said is None and self.has_commit(commit):
+            return True
+        why = f"{BRANCH} does not have it" if said is None else git_line(said)
+        self.log(f"the image's {commit[:12]} could not be fetched, the checkout stays as it is: {why}")
+        return False
 
     def checkout_contract(self) -> int | None:
         try:
@@ -317,18 +487,16 @@ class Boot:
         return int(text) if text.isdigit() else None
 
     def prepare_checkout(self) -> str:
-        """Seed, fast-forward or reset the checkout. Returns what happened, for the tests and the log."""
-        commit = self.bundle_commit()
-        if not commit:
-            raise RuntimeError(f"{self.bundle} has no {BRANCH} branch")
+        """Seed, fast-forward or reset the checkout. Returns what happened, for the tests and the log, or a key of
+        NO_SERVICE when there is no checkout and none could be made."""
+        commit = self.image_commit()
         if not (self.checkout / ".git").exists() or self.git("rev-parse", "--verify", "HEAD",
                                                               cwd=self.checkout).returncode != 0:
-            self.seed(commit)
-            return "seeded"
-        if not self.has_commit(commit):
-            # The bundle's commits come in without the network. A reference of its own keeps them off main.
-            self.git("fetch", "--quiet", str(self.bundle), f"+refs/heads/{BRANCH}:refs/aim-image/{BRANCH}",
-                     cwd=self.checkout, check=True)
+            return self.seed(commit)
+        if not commit:
+            return "current"  # an image built by hand names no commit
+        if not self.has_commit(commit) and not self.fetch_commit(commit):
+            return "not fetched"
         wanted = self.image()["contract"]
         needs = self.checkout_contract()
         if needs is not None and needs > wanted:
@@ -575,20 +743,21 @@ class Boot:
             self.log(f"the Supervisor could not be asked about the app: {err.__class__.__name__}: {err}")
             return {}
 
-    def notification(self, service: str, token: str, **data: str) -> None:
+    def notification(self, service: str, token: str, notice_id: str, **data: str) -> None:
         self.supervisor(f"/core/api/services/persistent_notification/{service}", token,
-                        {"notification_id": NOTICE_ID, **data})
+                        {"notification_id": notice_id, **data})
 
-    def refuse(self, token: str) -> None:
-        """Say why the app does not start, in the log first, then in Home Assistant."""
-        self.show(REFUSAL)
+    def refuse(self, token: str, page: str, notice_id: str, message: Callable[[str], str]) -> None:
+        """Say why the app does not start, in the log first, then in Home Assistant. *message* makes the
+        notification's text from the app's slug."""
+        self.show(page)
         if not token:
             return
-        message = notice(str(self.own_info(token).get("slug") or ""))
+        text = message(str(self.own_info(token).get("slug") or ""))
         end = time.monotonic() + self.notice_for
         while True:
             try:
-                self.notification("create", token, title=NOTICE_TITLE, message=message)
+                self.notification("create", token, notice_id, title=NOTICE_TITLE, message=text)
                 return
             except Exception as err:  # noqa: BLE001 - Home Assistant starts after the app when the machine starts
                 if time.monotonic() >= end:
@@ -596,11 +765,11 @@ class Boot:
                     return
             time.sleep(self.notice_every)
 
-    def take_back_notice(self, token: str) -> None:
+    def take_back_notice(self, token: str, notice_id: str) -> None:
         if not token:
             return
         try:
-            self.notification("dismiss", token)
+            self.notification("dismiss", token, notice_id)
         except Exception:  # noqa: BLE001 - Home Assistant is often not up yet, and a restart of it drops the notice
             pass
 
@@ -609,12 +778,17 @@ class Boot:
     def run(self, token: str = "") -> int:
         # Before anything in /data is read or written.
         if not self.system_open(token):
-            self.refuse(token)
+            self.refuse(token, REFUSAL, NOTICE_ID, notice)
             return 1
-        self.take_back_notice(token)
+        self.take_back_notice(token, NOTICE_ID)
         self.step("the /data layout", self.layout)
         self.step("the old files", self.forget_old)
-        self.step("the checkout", self.prepare_checkout)
+        self.step("the AI Manager key", self.service_key)
+        done = self.step("the checkout", self.prepare_checkout)
+        if done in NO_SERVICE:
+            self.refuse(token, no_service_page(done), NO_SERVICE_NOTICE_ID, lambda slug: no_service_notice(done, slug))
+            return 1
+        self.take_back_notice(token, NO_SERVICE_NOTICE_ID)
         supervisor = self.step("the Supervisor", lambda: self.app_info(token)) or ({}, "", "")
         self.step("the old options", lambda: self.forget_old_options(supervisor[0], token))
         self.step("the certificate", lambda: self.tls(supervisor[2], supervisor[1]))

@@ -1,5 +1,7 @@
-"""The boot step, run in temporary folders: no network, no root, no GitHub."""
+"""The boot step, run in temporary folders: no network, no root, no GitHub. A folder on the disk stands for the engine's
+repository, and a stand-in `ssh` on the PATH for GitHub's answers."""
 
+import base64
 import importlib.util
 import json
 import os
@@ -33,18 +35,15 @@ def commit(repo: Path, contract: int, note: str) -> str:
     return git("rev-parse", "HEAD", cwd=repo)
 
 
-def bundle_at(repo: Path, rev: str, out: Path) -> Path:
-    """A bundle whose main is the commit *rev*."""
-    work = out.parent / (out.name + ".work")
-    shutil.rmtree(work, ignore_errors=True)
-    git("clone", "-q", str(repo), str(work))
-    git("reset", "-q", "--hard", rev, cwd=work)
-    git("bundle", "create", str(out), "main", cwd=work)
-    return out
+#: A made-up AI Manager key: 32 bytes of ones and, for a change of key, of twos.
+KEY = "aim_" + base64.urlsafe_b64encode(bytes([1]) * 32).decode().rstrip("=")
+OTHER_KEY = "aim_" + base64.urlsafe_b64encode(bytes([2]) * 32).decode().rstrip("=")
 
 
 @pytest.fixture(autouse=True)
 def _git_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    monkeypatch.delenv("GIT_SSH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "gh"))
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
@@ -66,6 +65,7 @@ def service(tmp_path):
 
 
 def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
+    """A boot whose image was tested with the commit *rev*, or names none when *rev* is empty."""
     repo, first, second = service
     data = tmp_path / "data"
     data.mkdir(exist_ok=True)
@@ -76,12 +76,20 @@ def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
     (skel / ".bashrc").write_text('# skel\nif [ "$color_prompt" = yes ]; then PS1="\\u@\\h"; fi\ncolor_prompt=yes\n',
                                   encoding="utf-8")
     (skel / ".profile").write_text("# profile\n", encoding="utf-8")
-    bundle = bundle_at(repo, rev or second, tmp_path / "service.bundle")
+    named = tmp_path / "service.commit"
+    named.unlink(missing_ok=True)
+    if rev != "":
+        named.write_text((rev or second) + "\n", encoding="utf-8")
+    # The two addresses are the same folder under two names, so a test sees which one was taken.
+    over_ssh = tmp_path / "over-ssh"
+    if not over_ssh.is_symlink():
+        over_ssh.symlink_to(repo)
     lines: list[str] = []
     # Protection mode is off: the Supervisor has mounted Docker's socket.
     socket = tmp_path / "docker.sock"
     socket.touch()
-    boot = aim_boot.Boot(data=data, bundle=bundle, container_file=container, skel=skel, docker_socket=socket,
+    boot = aim_boot.Boot(data=data, service_commit=named, service_https=str(repo), service_ssh=str(over_ssh),
+                         retry_every=0.01, retry_for=0.05, container_file=container, skel=skel, docker_socket=socket,
                          log=lines.append, show=lines.append)
     boot.lines = lines
     return boot
@@ -154,17 +162,95 @@ def test_the_old_files_go_and_the_agents_work_stays(tmp_path, service):
 
 # the checkout --------------------------------------------------------------------------------------------------
 
-def test_the_first_start_clones_the_bundle_and_points_origin_at_github(tmp_path, service):
+def configured(path: Path, name: str) -> str:
+    return subprocess.run([*GIT, "config", "--local", "--get", name], cwd=path, capture_output=True,
+                          text=True).stdout.strip()
+
+
+def test_the_first_start_without_a_key_clones_over_https_at_the_images_commit(tmp_path, service):
     repo, first, second = service
-    boot = make_boot(tmp_path, service)
-    (boot.app).mkdir(parents=True)
+    boot = make_boot(tmp_path, service, rev=first)
+    boot.app.mkdir(parents=True)
     assert boot.prepare_checkout() == "seeded"
-    assert head(boot.checkout) == second
-    assert git("remote", "get-url", "origin", cwd=boot.checkout) == aim_boot.SERVICE_URL
+    assert head(boot.checkout) == first
+    assert git("remote", "get-url", "origin", cwd=boot.checkout) == boot.service_https
+    assert configured(boot.checkout, "core.sshCommand") == ""
+    # main keeps following the repository's main, so the engine's updates find it
     assert git("symbolic-ref", "--short", "HEAD", cwd=boot.checkout) == "main"
+    assert git("rev-parse", "--abbrev-ref", "main@{upstream}", cwd=boot.checkout) == "origin/main"
+    assert git("status", "--porcelain", cwd=boot.checkout) == ""
     assert (boot.checkout / "ai-manager").is_file()
     assert not (boot.app / ".ai-manager.new").exists()
+    assert f"at {first[:12]}" in boot.lines[-1]
     assert boot.prepare_checkout() == "current"
+
+
+@pytest.mark.parametrize("named", ["", "0" * 40])
+@pytest.mark.parametrize("tested", [True, False])
+def test_without_the_images_commit_a_new_install_starts_at_stable_else_main(tmp_path, service, named, tested):
+    repo, first, second = service
+    if tested:
+        git("branch", "stable", first, cwd=repo)
+    boot = make_boot(tmp_path, service, rev=named)
+    boot.app.mkdir(parents=True)
+    assert boot.prepare_checkout() == "seeded"
+    assert head(boot.checkout) == (first if tested else second)
+    assert git("rev-parse", "--abbrev-ref", "main@{upstream}", cwd=boot.checkout) == "origin/main"
+
+
+def test_an_image_that_names_no_commit_leaves_a_checkout_as_it_is(tmp_path, service):
+    repo, first, second = service
+    old = make_boot(tmp_path, service, rev=first)
+    old.app.mkdir(parents=True)
+    old.prepare_checkout()
+    assert make_boot(tmp_path, service, rev="").prepare_checkout() == "current"
+    assert head(old.checkout) == first
+
+
+@pytest.mark.parametrize("text", ["", "main\n", "0" * 39, "0" * 41, "G" * 40, "0" * 40 + "\n" + "1" * 40])
+def test_what_is_not_a_commit_name_is_no_commit(tmp_path, text):
+    boot = aim_boot.Boot(service_commit=tmp_path / "service.commit")
+    assert boot.image_commit() == ""
+    boot.service_commit.write_text(text, encoding="utf-8")
+    assert boot.image_commit() == ""
+    boot.service_commit.write_text("a1" * 20 + "\n", encoding="utf-8")
+    assert boot.image_commit() == "a1" * 20
+
+
+def test_the_real_addresses_and_waits_are_the_defaults():
+    boot = aim_boot.Boot()
+    assert boot.service_https == "https://github.com/Vecchete/ai-manager-service.git"
+    assert boot.service_ssh == "ssh://git@ssh.github.com:443/Vecchete/ai-manager-service.git"
+    assert (boot.retry_every, boot.retry_for) == (10, 120)
+    assert boot.service_commit == Path("/usr/lib/ai-manager/service.commit")
+
+
+def test_a_commit_the_checkout_does_not_have_is_fetched_and_it_moves_forward(tmp_path, service):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service)
+    boot.app.mkdir(parents=True)
+    boot.prepare_checkout()
+    third = commit(repo, 4, "third")
+    new = make_boot(tmp_path, service, rev=third)
+    assert new.prepare_checkout() == "fast-forwarded"
+    assert head(new.checkout) == third
+    assert git("rev-parse", "refs/aim-image/main", cwd=new.checkout) == third
+
+
+@pytest.mark.parametrize("gone", [True, False])
+def test_a_fetch_that_fails_leaves_the_checkout_and_the_start_goes_on(tmp_path, service, gone):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service)
+    boot.app.mkdir(parents=True)
+    boot.prepare_checkout()
+    new = make_boot(tmp_path, service, rev="0" * 40)
+    if gone:
+        new.service_https = str(tmp_path / "nowhere")
+    assert new.prepare_checkout() == "not fetched"
+    assert head(new.checkout) == second
+    said, = new.lines
+    assert "could not be fetched, the checkout stays as it is" in said
+    assert ("nowhere" if gone else "main does not have it") in said
 
 
 def test_a_checkout_behind_the_image_moves_forward(tmp_path, service):
@@ -274,11 +360,252 @@ def test_a_broken_checkout_is_set_aside_and_seeded_again(tmp_path, service):
     assert any(p.name.startswith("ai-manager.broken-") for p in boot.app.iterdir())
 
 
-def test_a_bundle_without_main_is_a_problem_not_a_crash(tmp_path, service):
+# the AI Manager key --------------------------------------------------------------------------------------------
+
+def with_key(boot, key) -> aim_boot.Boot:
+    (boot.data / "options.json").write_text(json.dumps({"service_key": key}), encoding="utf-8")
+    boot.app.mkdir(parents=True, exist_ok=True)
+    boot.service_key()
+    return boot
+
+
+def snapshot(folder: Path) -> dict:
+    return {path.name: (path.read_bytes() if path.is_file() else b"", path.stat().st_mode & 0o777,
+                        path.stat().st_mtime_ns, path.stat().st_ctime_ns) for path in (folder, *folder.iterdir())}
+
+
+def test_the_key_makes_the_folder_ssh_reads_it_from(tmp_path, service):
+    boot = with_key(make_boot(tmp_path, service), f"  {KEY}\n")
+    folder = boot.data / "app" / "service-key"
+    assert folder.stat().st_mode & 0o777 == 0o700
+    assert {p.name: p.stat().st_mode & 0o777 for p in folder.iterdir()} == {"key": 0o600, "known_hosts": 0o644,
+                                                                           "ssh": 0o755}
+    lines = (folder / "key").read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "-----BEGIN PRIVATE KEY-----" and lines[-1] == "-----END PRIVATE KEY-----"
+    assert base64.b64decode("".join(lines[1:-1])) == bytes.fromhex("302e020100300506032b657004220420") + bytes([1]) * 32
+    hosts = [line.split() for line in (folder / "known_hosts").read_text(encoding="utf-8").splitlines()]
+    assert [(host, kind) for host, kind, _key in hosts] == [
+        ("[ssh.github.com]:443", kind) for kind in ("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")]
+    assert (folder / "ssh").read_text(encoding="utf-8") == (
+        f"#!/bin/sh\nexec ssh -F /dev/null -i {folder}/key -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes "
+        "-o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes "
+        f'-o UserKnownHostsFile={folder}/known_hosts "$@"\n')
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not installed")
+def test_the_key_file_is_an_ed25519_private_key(tmp_path, service):
+    boot = with_key(make_boot(tmp_path, service), KEY)
+    text = subprocess.run(["openssl", "pkey", "-in", str(boot.key_folder / "key"), "-noout", "-text"],
+                          capture_output=True, text=True, check=True).stdout
+    assert "ED25519 Private-Key" in text
+
+
+def test_a_second_start_writes_nothing_and_a_new_key_is_written(tmp_path, service):
+    boot = with_key(make_boot(tmp_path, service), KEY)
+    # Dated back, so that a write shows whatever the clock's grain.
+    for path in (boot.key_folder, *boot.key_folder.iterdir()):
+        os.utime(path, (0, 0))
+    before = snapshot(boot.key_folder)
+    boot.service_key()
+    assert snapshot(boot.key_folder) == before
+    with_key(boot, OTHER_KEY)
+    after = snapshot(boot.key_folder)
+    assert after["key"][0] != before["key"][0]
+    assert after["ssh"] == before["ssh"] and after["known_hosts"] == before["known_hosts"]
+    # a mode somebody changed is put right
+    (boot.key_folder / "key").chmod(0o644)
+    boot.key_folder.chmod(0o755)
+    boot.service_key()
+    assert (boot.key_folder / "key").stat().st_mode & 0o777 == 0o600 and boot.key_folder.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.parametrize("key", ["", "   ", None, "aim_short", KEY[:-1], KEY + "A", KEY.replace("aim_", "abc_"),
+                                 KEY[:-1] + "=", KEY[:20] + " " + KEY[21:]])
+def test_without_a_key_there_is_no_folder(tmp_path, service, key):
     boot = make_boot(tmp_path, service)
-    boot.bundle.unlink()
-    assert boot.run() == 0
-    assert any("the checkout" in p for p in boot.problems)
+    with_key(boot, key)
+    assert not boot.key_folder.exists()
+    with_key(boot, KEY)
+    with_key(boot, key)
+    assert not boot.key_folder.exists()
+
+
+def test_the_key_folder_belongs_to_the_agent_user(tmp_path, service, monkeypatch):
+    boot = make_boot(tmp_path, service)
+    boot.agent_ids = (os.getuid() + 1, os.getgid() + 1)
+    given = []
+    monkeypatch.setattr(aim_boot.os, "lchown", lambda path, uid, gid: given.append((Path(path), uid, gid)))
+    with_key(boot, KEY)
+    assert sorted(given) == sorted((path, *boot.agent_ids) for path in (
+        boot.key_folder, *(boot.key_folder / name for name in ("key", "known_hosts", "ssh"))))
+
+
+@pytest.fixture
+def github(tmp_path, service, monkeypatch):
+    """A stand-in `ssh` on the PATH. It writes down how it was called, says what *says* holds as the real one would, or
+    serves the engine's repository when that is empty."""
+    stubs, calls, says = tmp_path / "stubs", tmp_path / "ssh-calls", tmp_path / "ssh-says"
+    stubs.mkdir()
+    calls.touch()
+    says.touch()
+    (stubs / "ssh").write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\n'
+                               f'if [ -s "{says}" ]; then cat "{says}" >&2; exit 255; fi\n'
+                               f'exec git-upload-pack "{service[0]}"\n', encoding="utf-8")
+    (stubs / "ssh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ['PATH']}")
+
+    class GitHub:
+        address = "ssh://git@example.invalid:443/engine.git"
+
+        def answer(self, text):
+            says.write_text(text, encoding="utf-8")
+
+        def calls(self):
+            return calls.read_text(encoding="utf-8").splitlines()
+
+    return GitHub()
+
+
+def test_with_a_key_the_engine_is_cloned_and_fetched_with_it(tmp_path, service, github):
+    repo, first, second = service
+    boot = make_boot(tmp_path, service)
+    boot.service_ssh = github.address
+    with_key(boot, KEY)
+    assert boot.prepare_checkout() == "seeded"
+    assert git("remote", "get-url", "origin", cwd=boot.checkout) == github.address
+    assert configured(boot.checkout, "core.sshCommand") == str(boot.key_folder / "ssh")
+    assert len(github.calls()) == 1 and f"-i {boot.key_folder}/key " in github.calls()[0]
+    # An update of the image fetches with the key too, also from a checkout that was cloned without one.
+    git("config", "--unset", "core.sshCommand", cwd=boot.checkout)
+    third = commit(repo, 4, "third")
+    new = make_boot(tmp_path, service, rev=third)
+    new.service_ssh = github.address
+    assert new.prepare_checkout() == "fast-forwarded"
+    assert len(github.calls()) == 2 and f"-i {new.key_folder}/key " in github.calls()[1]
+
+
+def test_the_boot_writes_the_key_folder_before_it_fetches(tmp_path, service, github, monkeypatch):
+    boot = make_boot(tmp_path, service)
+    boot.service_ssh = github.address
+    (boot.data / "options.json").write_text(json.dumps({"service_key": KEY}), encoding="utf-8")
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    fake_supervisor(boot, {}, {})
+    assert boot.run("tok") == 0
+    assert len(github.calls()) == 1 and (boot.key_folder / "ssh").is_file()
+    assert git("remote", "get-url", "origin", cwd=boot.checkout) == github.address
+
+
+def refused_boot(tmp_path, service, github, key, says):
+    """A new install whose engine GitHub does not give: the whole boot, with a Home Assistant that listens."""
+    boot = make_boot(tmp_path, service)
+    boot.service_ssh = boot.service_https = github.address
+    (boot.data / "options.json").write_text(json.dumps({"service_key": key, "github_token": "ghp_x"}), encoding="utf-8")
+    github.answer(says)
+    boot.asked = []
+
+    def call(path, token, post=None):
+        boot.asked.append((path, post))
+        return {"slug": "abc_ai_manager"}
+
+    boot.supervisor = call
+    boot.app_boot = lambda _payload: pytest.fail("`app boot` ran")
+    return boot
+
+
+ADDS = ("fatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\n"
+        "and the repository exists.\n")
+NO_KEY_SAYS = "ERROR: Repository not found.\n"
+DENIED = "git@ssh.github.com: Permission denied (publickey).\n"
+UNREACHED = "ssh: Could not resolve hostname ssh.github.com: Temporary failure in name resolution\n"
+
+
+@pytest.mark.parametrize("key, says, wrong, reason", [
+    ("", NO_KEY_SAYS, "it has no AI Manager key", "Repository not found"),
+    ("", "fatal: could not read Username for 'https://github.com': terminal prompts disabled\n",
+     "it has no AI Manager key", "could not read Username"),
+    ("", "fatal: Authentication failed for 'https://github.com/x.git/'\n", "it has no AI Manager key",
+     "Authentication failed"),
+    (KEY, DENIED, "the AI Manager key does not work", "Permission denied (publickey)"),
+    (KEY, NO_KEY_SAYS, "the AI Manager key does not work", "Repository not found")])
+def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path, service, github, key, says, wrong,
+                                                                      reason):
+    boot = refused_boot(tmp_path, service, github, key, says + ADDS)
+    boot.retry_for = 60  # an answer is not tried again
+    assert boot.run("tok") == 1
+    assert len(github.calls()) == 1
+    assert not boot.checkout.exists() and not (boot.app / ".ai-manager.new").exists()
+    log = "\n".join(boot.lines)
+    for words in (f"AI Manager does not start: {wrong}.", "1. Open Settings > Apps > AI Manager.",
+                  "On the Configuration tab", aim_boot.ABOUT_KEY, reason):
+        assert words in " ".join(log.split()), words
+    assert [line for line in boot.lines if line.startswith("git: ")] == [f"git: {says.strip()}"]
+    notice, = told(boot)
+    assert notice["notification_id"] == "ai_manager_service_key" and notice["title"] == "AI Manager did not start"
+    assert f"AI Manager does not start: {wrong}." in notice["message"]
+    assert "1. Open [AI Manager in Settings, Apps](/config/app/abc_ai_manager/info)." in notice["message"]
+    assert f"[About the key]({aim_boot.ABOUT_KEY})" in notice["message"]
+    assert KEY[4:12] not in log + notice["message"]
+
+
+@pytest.mark.parametrize("key", ["aim_short", "the wrong field " + "x" * 40])
+def test_a_text_that_is_no_key_is_refused_without_asking_github(tmp_path, service, github, key):
+    boot = refused_boot(tmp_path, service, github, key, "")
+    assert boot.run("tok") == 1
+    assert github.calls() == [] and not boot.checkout.exists() and not boot.key_folder.exists()
+    log = "\n".join(boot.lines)
+    assert "AI Manager does not start: the AI Manager key does not work." in log and key not in log
+    assert len(told(boot)) == 1
+
+
+@pytest.mark.parametrize("key", ["", KEY])
+def test_a_new_install_that_cannot_reach_github_tries_again_then_does_not_start(tmp_path, service, github, key):
+    boot = refused_boot(tmp_path, service, github, key, UNREACHED + ADDS)
+    assert boot.run("tok") == 1
+    assert len(github.calls()) > 1
+    log = " ".join("\n".join(boot.lines).split())
+    assert "AI Manager does not start: it cannot reach GitHub." in log and f"git: {UNREACHED.strip()}" in log
+    assert "Check that this machine has internet." in told(boot)[0]["message"]
+
+
+def test_a_github_that_comes_back_in_time_is_enough(tmp_path, service, github, monkeypatch):
+    boot = refused_boot(tmp_path, service, github, KEY, UNREACHED)
+    boot.retry_for = 60
+    monkeypatch.setattr(aim_boot.time, "sleep", lambda _seconds: github.answer(""))
+    boot.app.mkdir(parents=True)
+    boot.service_key()
+    assert boot.prepare_checkout() == "seeded"
+    assert len(github.calls()) == 2
+
+
+def test_a_clone_that_hangs_counts_as_not_reached(tmp_path, service):
+    boot = make_boot(tmp_path, service)
+    boot.app.mkdir(parents=True)
+
+    def hangs(*args, **_kwargs):
+        raise subprocess.TimeoutExpired(args, aim_boot.GIT_TIMEOUT)
+
+    boot.git = hangs
+    assert boot.prepare_checkout() == "not reached"
+    assert boot.lines == ["git: git did not finish in 300 seconds"]
+
+
+@pytest.mark.parametrize("key", ["", "aim_short", KEY])
+def test_a_checkout_that_works_starts_whatever_is_wrong_with_the_key(tmp_path, service, github, monkeypatch, key):
+    repo, first, second = service
+    old = make_boot(tmp_path, service, rev=first)
+    old.app.mkdir(parents=True)
+    old.prepare_checkout()
+    boot = make_boot(tmp_path, service, rev="0" * 40)
+    boot.service_ssh = boot.service_https = github.address
+    github.answer(DENIED)
+    (boot.data / "options.json").write_text(json.dumps({"service_key": key}), encoding="utf-8")
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    fake_supervisor(boot, {}, {})
+    assert boot.run("tok") == 0
+    assert (tmp_path / "args").is_file() and head(boot.checkout) == first
+    assert not boot.problems and not any("does not start" in line for line in boot.lines)
 
 
 # the shell's files and the certificate -------------------------------------------------------------------------
@@ -384,8 +711,8 @@ def test_the_boot_asks_the_supervisor_once_and_names_the_host_in_the_certificate
 
     boot.supervisor = call
     assert boot.run("tok") == 0
-    assert sorted(asked) == ["/addons/self/info", "/core/api/services/persistent_notification/dismiss", "/host/info",
-                             "/network/info"]
+    dismiss = "/core/api/services/persistent_notification/dismiss"
+    assert sorted(asked) == ["/addons/self/info", dismiss, dismiss, "/host/info", "/network/info"]
     sans = names_of(boot.data / "tls" / "cert.pem")
     assert "DNS:box.local" in sans and "IP Address:192.0.2.7" in sans
 
@@ -655,7 +982,7 @@ def test_a_switch_that_is_off_without_a_socket_starts(tmp_path, service, monkeyp
 
 
 @pytest.mark.parametrize("fails", [False, True])
-def test_an_allowed_start_takes_the_notice_back_once_and_quietly(tmp_path, service, monkeypatch, fails):
+def test_a_start_that_works_takes_each_notice_back_once_and_quietly(tmp_path, service, monkeypatch, fails):
     boot = make_boot(tmp_path, service)
     monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
     monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
@@ -670,7 +997,8 @@ def test_an_allowed_start_takes_the_notice_back_once_and_quietly(tmp_path, servi
     boot.supervisor = call
     assert boot.run("tok") == 0
     assert asked[0] == (DISMISS, {"notification_id": "ai_manager_protection_mode"})
-    assert [path for path, _ in asked].count(DISMISS) == 1
+    assert [post for path, post in asked if path == DISMISS] == [
+        {"notification_id": "ai_manager_protection_mode"}, {"notification_id": "ai_manager_service_key"}]
     assert not boot.problems and not any("starting" in line for line in boot.lines)
 
 
