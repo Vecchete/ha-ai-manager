@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0
+
+**Before you update: open the app's Info tab and turn Protection mode off.** From this version on AI Manager does not
+start while it is on. If Home Assistant has already installed the update and the app has stopped, do the same and press
+**Start**.
+
+- AI Manager no longer starts while **Protection mode** is on. Its agents need the operating system under Home
+  Assistant, and turning the switch off gives it to them, as root. If the app stops right after its start, the switch is
+  still on: its log and a notification say so.
+- A new install opens the ports of 15 tools and of GenieACS on the home network, for agents on another computer. **Your
+  install keeps the ports it has.** To open the same ones, set them in the **Configuration** tab under **Network**: the
+  documentation lists them.
+- The documentation says of every open port what somebody on your network could do with it.
+
 ## 0.8.3
 
 - You can turn **GenieACS** off. It frees its memory, and your routers and access points can't report to it until you
