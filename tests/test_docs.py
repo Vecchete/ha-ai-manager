@@ -59,19 +59,44 @@ def test_the_token_is_asked_for_with_the_same_rights_everywhere():
         assert "`workflow`" not in text and ",workflow" not in text
 
 
+#: What only a person can do, in the order that needs no second start. An installation without one of them is not like
+#: the others, so the pages ask for all.
+STEPS = [("https://github.com/Vecchete/ha-ai-manager",), ("Install **AI Manager**",),
+         ("GitHub token", "**Configuration** tab", "**Save**"),
+         ("**Info** tab", "**Protection mode** off", "operating system", "needs no SSH"),
+         ("**Auto update** and **Show in sidebar** on",), ("Press **Start**", "**Open Web UI**"),
+         ("**Agent**", "add an account"),
+         ("Open **Automations**", "press **Switch on**", "**Look and act**", "press **Save**")]
+
+
 @pytest.mark.parametrize("text", [PAGES["README.md"].split("\n## Install\n")[1].split("\n## ")[0], section("Install")])
-def test_the_install_says_what_a_person_does_for_the_operating_system(text):
-    """It is the one step nobody else can do, and people ask whether it takes SSH."""
-    step = " ".join(re.search(r"(?ms)^\d\. (Optional: .+?)(?=^\S|\Z)", text).group(1).split())
-    for words in ("operating system", "**Protection mode** off", "**Info** tab", "Only you can do this", "needs no SSH",
-                  "without it", "take it back"):
-        assert words in step, words
-    assert re.search(r"press \*\*Restart\*\*|restart the app", step)
+def test_every_step_of_the_installation_is_asked_for(text):
+    steps = [" ".join(step.split()) for step in re.findall(r"(?ms)^\d\. (.+?)(?=^\S|\Z)", text)]
+    assert len(steps) == len(STEPS) == 8
+    for number, (step, wanted) in enumerate(zip(steps, STEPS), 1):
+        for words in wanted:
+            assert words in step, (number, words)
+        assert not re.search(r"(?i)optional|you can also|if you (want|like)", step), number
+    said = " ".join(text.split())
+    assert "Do all eight steps, in this order. None is optional" in said
 
 
-def test_the_app_stores_page_says_what_is_closed():
-    said = " ".join(PAGES["ai_manager/README.md"].split())
-    assert "stays closed to them until you turn **Protection mode** off" in said
+def test_other_pages_name_the_steps_by_their_right_number():
+    said = " ".join(DOCS.split())
+    assert "**Protection mode** off" in STEPS[4 - 1] and "Open **Automations**" in STEPS[8 - 1]
+    assert {number for number in re.findall(r"[Ss]tep (\d)", said)} == {"4", "8"}
+    assert "**eight steps**" in PAGES["ai_manager/README.md"]
+
+
+@pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
+def test_what_protection_mode_off_gives_is_said_before_the_steps(name):
+    """Who installs it hands over the machine, and reads that first."""
+    said = " ".join(PAGES[name].split())
+    before = said if name == "ai_manager/README.md" else said.split("## Install ")[0]
+    assert "everything on the machine itself, without asking" in before
+    assert "Leave **Protection mode** on" not in said
+    if name != "ai_manager/README.md":
+        assert "as root" in before and "backup somewhere else" in before
 
 
 def test_the_way_with_an_ssh_key_is_complete():

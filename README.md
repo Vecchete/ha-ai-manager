@@ -29,8 +29,10 @@ Five things to ask it:
 
 AI Manager costs nothing. The maker of the agent charges what it charges.
 
-The agents can do **everything an administrator can, without asking first**. Protection mode, closing the network
-ports and a backup are how you keep it from more.
+The agents can do **everything an administrator can, and everything on the machine itself, without asking first**. The
+installation gives them the operating system under Home Assistant, as root, by turning **Protection mode** off. Keep a
+Home Assistant backup somewhere else. [The documentation](ai_manager/DOCS.md#what-it-may-do-in-your-house) says how to
+take each of these back.
 
 **Remote control** starts by itself after you sign an agent in: you can reach your agents from the maker's own app,
 the sessions go through that maker's servers, and anybody who can get into your account there reaches them. An account
@@ -49,24 +51,29 @@ GitHub. [The documentation](ai_manager/DOCS.md#what-leaves-your-house) lists all
 
 [![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
+Do all eight steps, in this order. None is optional.
+
 1. Press the button, or add `https://github.com/Vecchete/ha-ai-manager` in **Settings > Apps > App store >
    Repositories**.
-2. Install **AI Manager**.
-3. Make a GitHub token and paste it into the app's **Configuration** tab. AI Manager does not start without it. With
-   it, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place for what it
-   knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key that never
-   leaves your machine.
+2. Install **AI Manager**. The next four steps are on its page.
+3. Make a GitHub token, paste it into the **Configuration** tab and press **Save**. AI Manager does not start without
+   it. With it, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place for
+   what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key that
+   never leaves your machine.
    [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
    the agents' SSH key.
-4. Start the app and open it. Then add an account to an agent under **Admin**, **Agent**, and open **Terminal**.
-5. Optional: let the agents into the operating system too. Looking after Home Assistant, its apps, backups and updates
-   works without it. A few jobs need the system itself, such as clearing what Docker keeps or adding a kernel module.
-   For those, turn **Protection mode** off on the app's **Info** tab and restart the app. Only you can do this, and it
-   needs no SSH. [What it means, and how to take it back](ai_manager/DOCS.md#root-access-the-systems-shell).
+4. On the **Info** tab, turn **Protection mode** off. This gives the agents the operating system under Home Assistant.
+   It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
+5. In the same place, turn **Auto update** and **Show in sidebar** on.
+6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
+   over.
+7. Open **Admin**, then **Agent**, and add an account to an agent with its **+**.
+8. Open **Automations**, press **Switch on**, choose **Look and act** and press **Save**. Your automations can then ask
+   an agent.
 
-[DOCS.md](ai_manager/DOCS.md) has the four steps for the token, the first hour, the ports, backups, how to remove it
-and what to do when something is wrong.
+Now open **Terminal**, run `claude`, `codex` or `agy`, and ask. [DOCS.md](ai_manager/DOCS.md) has the four steps for the
+token, the first hour, the ports, backups, how to remove it and what to do when something is wrong.
 
 ## Two projects
 

@@ -38,19 +38,21 @@ Google Maps, have their own prices.
 
 ## What it may do in your house
 
-**Everything an administrator can, without asking you first.** The agents run with full access. They can read and
-change your Home Assistant configuration, call any device, install, stop and update apps, open your backups and use
-your GitHub token on your GitHub account.
+**Everything an administrator can, and everything on the machine itself, without asking you first.** The agents run with
+full access. They can read and change your Home Assistant configuration, call any device, install, stop and update apps,
+open your backups and use your GitHub token on your GitHub account. The installation also gives them the operating
+system under Home Assistant, as root: they can read every file on the machine, restart it or erase it.
 
-Their instructions tell them to take care, and to ask before they do something risky. An instruction is not a lock.
-To keep it from more than that:
+Their instructions tell them to take care, and to ask before they do something risky. An instruction is not a lock. So
+keep a Home Assistant backup somewhere else, before you install.
 
-- Leave **Protection mode** on. Then the operating system under Home Assistant stays closed to the agents.
-- Close the two network ports that are open after an install, if you don't use them. See **The ports**.
-- If you don't want remote control, sign the agents in with an API key. See **Agents and accounts**.
-- Leave automations at **Only look**.
-- Keep a Home Assistant backup somewhere else.
-- If the agents must stay away from your other code on GitHub, use a separate free account for AI Manager.
+To take something back after the installation:
+
+- **The operating system**: turn **Protection mode** on again. See **Root access**.
+- **The two network ports** that are open: close them, if you don't use them. See **The ports**.
+- **Automations that act**: choose **Only look** on the page **Automations**.
+- **Remote control**: sign the agents in with an API key. See **Agents and accounts**.
+- **Your other code on GitHub**: use a separate free account for AI Manager.
 
 The full list of what the app can reach is under **What the app can reach**.
 
@@ -73,14 +75,23 @@ AI Manager has no server of its own.
 
 [![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
+Do all eight steps, in this order. None is optional: the agents count on every one of them, and only a person can do
+them.
+
 1. Press the button above. Or open **Settings > Apps > App store**, choose **Repositories** in the menu, and add
    `https://github.com/Vecchete/ha-ai-manager`.
-2. Install **AI Manager** from the app store.
-3. Make a GitHub token, as the next section says, and paste it into the app's **Configuration** tab.
-4. Press **Start**, then **Open Web UI**. You can also switch on **Show in sidebar**.
-5. Optional: let the agents into the operating system too. Turn **Protection mode** off on the app's **Info** tab and
-   press **Restart**. Only you can do this, and it needs no SSH. Most jobs work without it: **Root access** below says
-   which don't, what it means and how to take it back.
+2. Install **AI Manager** from the app store. The next four steps are on its page.
+3. Make a GitHub token, as the next section says, and paste it into the **Configuration** tab. Press **Save**.
+4. On the **Info** tab, under **Controls**, turn **Protection mode** off. This gives the agents the operating system
+   under Home Assistant. It needs no SSH. Home Assistant now says "Protection mode disabled!" on this page, and that is
+   how it has to be. **Root access** says what it means.
+5. In the same place, turn **Auto update** and **Show in sidebar** on.
+6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
+   over: the message about setting up is gone.
+7. Open **Admin**, then **Agent**, and add an account: press the **+** of Claude Code, Codex or Antigravity and follow
+   the link, or paste an API key. One is enough to begin with.
+8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** and press **Save**. Now
+   your automations can ask an agent. **Automations that ask an agent** says how.
 
 ## The GitHub token
 
@@ -115,14 +126,13 @@ app can read it.
 
 ## The first hour
 
-1. **Start the app and wait.** The first start downloads the agents and their tools. With a fast connection the page
-   answers at once and everything is there after about ten minutes.
-2. **Press Open Web UI**, or **AI Manager** in the sidebar.
-3. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
+1. **Let the first start end.** It downloads the agents and their tools. With a fast connection the page answers at once
+   and everything is there after about ten minutes.
+2. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
    into it. Open **Admin**, then **Resources**. If you do not see it there, press **Make it now**.
-4. **Add an account to an agent.** Open **Admin**, then **Agent**, and press the **+** of Claude Code, Codex or
-   Antigravity. Follow the link, or paste an API key.
-5. **Say hello.** Open **Terminal** and run `claude`, `codex` or `agy`. Ask one of the five things above.
+3. **Say hello.** Open **Terminal** and run `claude`, `codex` or `agy`. Ask one of the five things above.
+4. **Check step 4 of the installation.** Ask the agent: "Can you reach the system's shell?" If it says no, see **Root
+   access**.
 
 The app's screen has two tabs:
 
@@ -216,11 +226,9 @@ Your own instructions for the agents go in `my-house`.
 
 ## Automations that ask an agent
 
-An automation or a script can ask an agent and use the answer in its next step.
-
-1. In AI Manager, open **Automations** and switch it on. This adds the action **Ask AI Manager** and two blueprints to
-   your Home Assistant.
-2. In an automation, add the action **Ask AI Manager**, write your question and give a response variable a name.
+An automation or a script can ask an agent and use the answer in its next step. The installation switched this on in
+step 8, so your Home Assistant has the action **Ask AI Manager** and two blueprints. In an automation, add the action,
+write your question and give a response variable a name.
 
 ```yaml
 actions:
@@ -235,12 +243,12 @@ actions:
 
 The two blueprints are **When something goes wrong, ask why** and **Ask at a fixed time**.
 
-- An automation may **only look** unless you allow more on the **Automations** page. Such a run reads your house and
-  searches the web. It changes nothing, and it opens no web address, so that a text from outside, such as the subject
-  of a mail, cannot make it send something to a stranger.
-- To let one act, choose **Look and act** on that page, and **Also act** in the action or in the blueprint **Ask at a
-  fixed time**. In the other blueprint, turn on the button **Fix it**. The agent then does what you wrote, without
-  asking you first.
+- An automation only looks unless you tell that one to act. A run that only looks reads your house and searches the web.
+  It changes nothing, and it opens no web address, so that a text from outside, such as the subject of a mail, cannot
+  make it send something to a stranger.
+- To let one act, choose **Also act** in the action or in the blueprint **Ask at a fixed time**. In the other blueprint,
+  turn on the button **Fix it**. The agent then does what you wrote, without asking you first.
+- To forbid acting for all of them, choose **Only look** on the page **Automations**.
 - Only an administrator, or an automation, can use it.
 - Two run at once and the rest wait. There is a limit of runs in an hour, and a time limit for each.
 - The page lists the last runs, with what was asked and how it ended.
@@ -287,13 +295,14 @@ The agents work in the **Home folder**, `/data/workspace/homeassistant`, where t
 
 Two things update.
 
-- **The app**, through Home Assistant's app updates. Home Assistant downloads a ready-made image.
+- **The app**. Home Assistant downloads a ready-made image and restarts the app by itself, because the installation
+  turned **Auto update** on.
 - **AI Manager inside it**, with the agents and their tools. It looks for something new every two hours and updates
   everything once a day, behind the other work of your machine. On the **Update** page you choose **Tested updates**
   (the normal choice), **Newest**, for people who help to test, or **Off**. **Update now** does it at once. The page
   says why an update did not go through. When a new version does not work, AI Manager goes back to the one before.
 
-A new version of AI Manager that needs a newer app waits until you update the app, and the page says so.
+A new version of AI Manager that needs a newer app waits until the app is updated, and the page says so.
 
 ## Backup and Restore
 
@@ -320,8 +329,7 @@ The app has wide rights inside Home Assistant, and so have its agents:
 - `/share`, `/media`, `/backup` and the local apps folder at `/local_apps`, read and write.
 - `/ssl`, read only.
 - Home Assistant's API, and the Supervisor's API with the manager role: it can install, start, stop and update apps.
-
-The operating system underneath is closed to it until you open it: see the next section.
+- The operating system underneath, as root, since step 4 of the installation: see the next section.
 
 The app carries tools for network and media work: `tcpdump`, `tshark`, `nmap`, `masscan`, `arp-scan`, `mtr`,
 `iperf3`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`, ImageMagick, `sqlite3`, `shellcheck` and more. Some need
@@ -337,28 +345,24 @@ You can add programs of your own, in the terminal or by asking an agent. They st
 
 ## Root access: the system's shell
 
-In the app's own container the agents can be root, with `sudo`. The operating system under it is closed to them:
-Docker, the system's services, the kernel's settings and the system files. Most jobs don't need those: Home Assistant
-itself lets the agents set the machine's network address, Wi-Fi, clock and network shares, read the system's log and
-restart the machine. Some do: seeing and clearing what Docker keeps, restarting a service of the system, adding a
-kernel module or a udev rule, or reading temperatures.
+The agents are root in the app's own container, with `sudo`, and in the operating system under it. Step 4 of the
+installation gives them the system, by turning **Protection mode** off. It needs no SSH and no key. They use it for
+what Home Assistant cannot do for them: seeing and clearing what Docker keeps, restarting a service of the system,
+adding a kernel module or a udev rule, or reading temperatures.
 
-Only you can let the agents in. It needs no SSH and no key: Home Assistant offers a switch for it.
-
-1. In Home Assistant, open **Settings > Apps > AI Manager**. The switch is on the **Info** tab, under **Controls**.
-2. Turn **Protection mode** off.
-3. Press **Restart** in the same place. This ends the sessions that run in the app.
-
-To check, ask an agent whether it can reach the system's shell, or run this in the terminal:
+To check it, ask an agent whether it can reach the system's shell, or run this in the terminal:
 
 ```sh
 python3 ~/.claude/skills/home-assistant-os/scripts/host_shell.py status
 ```
 
-To take it back, turn **Protection mode** on and restart the app. Nothing stays behind on the system. An update of the
-app leaves the switch as you set it.
+The answer has to be "open". If it is "not open", do step 4 now:
 
-Before you turn it off, know this:
+1. In Home Assistant, open **Settings > Apps > AI Manager**. The switch is on the **Info** tab, under **Controls**.
+2. Turn **Protection mode** off.
+3. Press **Restart** in the same place. This ends the sessions that run in the app.
+
+What it means:
 
 - **It is root on the machine that runs your house.** An agent can then read every file on it, stop Home Assistant or
   erase the disk. Their instructions tell the agents to ask you before they change something there. That is an
@@ -371,13 +375,18 @@ Before you turn it off, know this:
 
 How it works: with Protection mode off, Home Assistant gives the app access to Docker. For each command, AI Manager
 starts a small container that steps into the system, runs the command and is gone again. It makes no key and no
-password.
+password. An update of the app leaves the switch as you set it.
+
+**To take it back**, turn **Protection mode** on and restart the app. Nothing stays behind on the system. The agents
+still look after Home Assistant, its apps, backups and updates, and Home Assistant itself lets them set the machine's
+network address, Wi-Fi, clock and network shares, read the system's log and restart the machine. For the rest they
+tell you that step 4 is missing.
 
 ### With an SSH key instead
 
-If you want to leave Protection mode on, the agents can also come in over SSH, once you put their key on the system.
-This gives them the same power. It needs a USB stick, and it opens port 22222 on your home network for whoever has the
-key. The switch is the easier way.
+If Protection mode has to stay on, the agents can also come in over SSH, once you put their key on the system. This
+gives them the same power. It needs a USB stick, and it opens port 22222 on your home network for whoever has the key.
+The switch is the easier way.
 
 The SSH server meant here is the one of Home Assistant OS itself. The **Terminal & SSH** app is something else: signing
 in there doesn't reach the system.
@@ -438,8 +447,8 @@ What stays, for you to remove if you want:
 - **An agent can't find a tool**: start a new session. Agents read their tools when they start.
 - **A skill shows "Not pulled"**: it has changes of its own. Save and push them from the terminal.
 - **The admin port does not answer**: check that the port is set under **Network** and that you restarted the app.
-- **An agent says the system's shell is closed**: Protection mode is on, or the app was not restarted. See **Root
-  access**.
+- **An agent says the system's shell is closed**: step 4 of the installation is missing, or the app was not restarted
+  after it. See **Root access**.
 
 The app's **Log** tab shows what it does. To report a problem, open an issue at
 `https://github.com/Vecchete/ha-ai-manager/issues`.
