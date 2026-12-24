@@ -66,8 +66,9 @@ RUN case "${BUILD_ARCH}" in amd64) arch=x86_64 ;; aarch64) arch=aarch64 ;; *) ex
     && rm "ttyd.${arch}" \
     && ttyd --version
 
-# gh, the GitHub CLI, from its GitHub release, checked against the release's checksums. AI Manager signs it
-# in with the GitHub token of the app's configuration, the one the github MCP server uses too.
+# gh, GitHub's command line, from its GitHub release, checked against the release's checksums. It serves the first
+# minutes of a new install: after that AI Manager runs a copy of its own in /data, kept at the newest release. Either one
+# gets the token of the github MCP server from AI Manager at every call.
 RUN case "${BUILD_ARCH}" in amd64) arch=amd64 ;; aarch64) arch=arm64 ;; *) exit 1 ;; esac \
     && file="gh_${GH_VERSION}_linux_${arch}.tar.gz" \
     && cd /tmp \
