@@ -112,7 +112,7 @@ step "the time zone reaches the service"
 inside sh -c 'for p in /proc/[0-9]*; do grep -q "system.service.run" $p/cmdline 2>/dev/null &&
     tr "\0" "\n" < $p/environ | grep -qx TZ=Pacific/Auckland && exit 0; done; exit 1' || fail "the service has no TZ"
 
-step "the two ports a new install publishes answer"
+step "the page and Yep Anywhere answer"
 until_true 60 says https://127.0.0.1:8443/health "status 200"
 until_true 120 says https://127.0.0.1:3400/health "status 200"
 

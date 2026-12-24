@@ -70,18 +70,49 @@ def test_the_documentation_names_the_folders_as_they_are_mounted():
         assert f"`{mounted[entry['type']]}`" in docs, entry["type"]
 
 
-def test_only_the_page_and_yep_anywhere_are_published():
+#: The ports a new install opens besides the page and Yep Anywhere: the tools an agent on another computer can use,
+#: and GenieACS. The other servers work on the files of this machine or keep notes for it alone.
+TOOL_PORTS = (8090, 8110, 8120, 8160, 8170, 8180, 8190, 8220, 8270, 8320, 8370, 8380, 8390, 8898, 8899)
+GENIEACS_PORTS = (3000, 7547, 7567)
+OPEN = {"8443/tcp": 8765, "3400/tcp": 3401, **{f"{port}/tcp": port for port in (*TOOL_PORTS, *GENIEACS_PORTS)}}
+
+
+def test_a_new_install_opens_the_page_yep_anywhere_the_tools_and_genieacs():
     ports = CONFIG["ports"]
-    assert ports["8443/tcp"] == 8765 and ports["3400/tcp"] == 3401
-    assert {name for name, host in ports.items() if host is not None} == {"8443/tcp", "3400/tcp"}
+    assert {name: host for name, host in ports.items() if host is not None} == OPEN
+    assert len(OPEN) == 20
     assert set(CONFIG["ports_description"]) == set(ports)
 
 
-@pytest.mark.parametrize("port, could", [("8443/tcp", "read your saved keys"), ("3400/tcp", "change anything")])
-def test_an_open_port_says_who_can_use_it_what_they_could_do_and_how_to_close_it(port, could):
+#: What somebody could do through a port, where there is something to say.
+COULD = {"8443": "read your saved keys", "3400": "change anything", "8380": "change anything in your Home Assistant",
+         "8898": "send mail as you", "8899": "use your Spotify account", "8170": "what your agents noted",
+         "8370": "what your agents noted", "8090": "use up your key",
+         "8190": "use up your key and open web pages through this machine",
+         "8270": "use up your key", "8390": "use up your key", "8110": "open web pages through this machine",
+         "8120": "open web pages through this machine", "8180": "open web pages through this machine",
+         "8220": "open web pages through this machine",
+         "3000": "manage your devices"}
+
+
+@pytest.mark.parametrize("port", sorted(OPEN))
+def test_an_open_port_says_who_can_use_it_what_they_could_do_and_how_to_close_it(port):
     text = CONFIG["ports_description"][port]
-    for words in ("anyone on your network", "without a password", could, "clear the field", "restart"):
+    for words in ("It is open", "anyone on your network", COULD.get(port[:-4], ""), "clear the field", "restart"):
         assert words in text, words
+    # GenieACS's web page has a sign-in, a known one.
+    assert ("admin / admin" if port == "3000/tcp" else "without a password") in text
+    assert ("for agents on another computer" in text) == (int(port[:-4]) in TOOL_PORTS)
+    portuguese = yaml.safe_load((APP / "translations" / "pt-BR.yaml").read_text(encoding="utf-8"))["network"][port]
+    for words in ("qualquer pessoa na sua rede", "apague o campo", "reinicie o app"):
+        assert words in portuguese, words
+
+
+def test_a_closed_port_does_not_say_that_it_is_open():
+    closed = [name for name in CONFIG["ports"] if name not in OPEN]
+    assert len(closed) == 10
+    for name in closed:
+        assert "It is open" not in CONFIG["ports_description"][name], name
 
 
 def test_the_app_takes_standard_input_and_says_so():

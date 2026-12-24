@@ -33,66 +33,66 @@ docker_api: true
 stdin: true
 ports:
   8443/tcp: 8765
-  8090/tcp: null
-  8110/tcp: null
-  8120/tcp: null
+  8090/tcp: 8090
+  8110/tcp: 8110
+  8120/tcp: 8120
   8140/tcp: null
-  8160/tcp: null
-  8170/tcp: null
-  8180/tcp: null
-  8190/tcp: null
+  8160/tcp: 8160
+  8170/tcp: 8170
+  8180/tcp: 8180
+  8190/tcp: 8190
   8200/tcp: null
   8210/tcp: null
-  8220/tcp: null
+  8220/tcp: 8220
   8230/tcp: null
   8240/tcp: null
-  8270/tcp: null
+  8270/tcp: 8270
   8310/tcp: null
-  8320/tcp: null
+  8320/tcp: 8320
   8340/tcp: null
   8350/tcp: null
   8360/tcp: null
-  8370/tcp: null
-  8380/tcp: null
-  8390/tcp: null
+  8370/tcp: 8370
+  8380/tcp: 8380
+  8390/tcp: 8390
   8410/tcp: null
-  8898/tcp: null
-  8899/tcp: null
+  8898/tcp: 8898
+  8899/tcp: 8899
   3400/tcp: 3401
-  7547/tcp: null
-  3000/tcp: null
-  7567/tcp: null
+  7547/tcp: 7547
+  3000/tcp: 3000
+  7567/tcp: 7567
 ports_description:
   8443/tcp: "The admin page over HTTPS, without the terminal. It is open: anyone on your network can use it without a password, read your saved keys and change what your agents do. To close it, clear the field, save and restart the app."
-  8090/tcp: "MCP server brave-search (Brave Search) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8110/tcp: "MCP server crawl4ai (Crawl4AI) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8120/tcp: "MCP server fetch (Fetch) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8090/tcp: "MCP server brave-search (Brave Search) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and use up your key. To close it, clear the field, save and restart the app."
+  8110/tcp: "MCP server crawl4ai (Crawl4AI) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and open web pages through this machine. To close it, clear the field, save and restart the app."
+  8120/tcp: "MCP server fetch (Fetch) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and open web pages through this machine. To close it, clear the field, save and restart the app."
   8140/tcp: "MCP server memory (Memory graph) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8160/tcp: "MCP server sequential-thinking (Sequential thinking) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8170/tcp: "MCP server memory-bank (Memory Bank) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8180/tcp: "MCP server duckduckgo (DuckDuckGo) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8190/tcp: "MCP server kindly-web-search (Kindly Web Search) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8160/tcp: "MCP server sequential-thinking (Sequential thinking) on your network, for agents on another computer. It is open: anyone on your network can use it without a password. To close it, clear the field, save and restart the app."
+  8170/tcp: "MCP server memory-bank (Memory Bank) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and read and change what your agents noted. To close it, clear the field, save and restart the app."
+  8180/tcp: "MCP server duckduckgo (DuckDuckGo) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and open web pages through this machine. To close it, clear the field, save and restart the app."
+  8190/tcp: "MCP server kindly-web-search (Kindly Web Search) on your network, for agents on another computer. It is open: anyone on your network can use it without a password, use up your key and open web pages through this machine. To close it, clear the field, save and restart the app."
   8200/tcp: "MCP server code-index (Code Index) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
   8210/tcp: "MCP server paddleocr (PaddleOCR) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8220/tcp: "MCP server playwright (Playwright browser) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8220/tcp: "MCP server playwright (Playwright browser) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and open web pages through this machine. To close it, clear the field, save and restart the app."
   8230/tcp: "MCP server ripgrep (ripgrep) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
   8240/tcp: "MCP server serena (Serena) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8270/tcp: "MCP server crawlbase (Crawlbase) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8270/tcp: "MCP server crawlbase (Crawlbase) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and use up your key. To close it, clear the field, save and restart the app."
   8310/tcp: "MCP server pandoc (Pandoc) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8320/tcp: "MCP server echarts (ECharts) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8320/tcp: "MCP server echarts (ECharts) on your network, for agents on another computer. It is open: anyone on your network can use it without a password. To close it, clear the field, save and restart the app."
   8340/tcp: "MCP server memory-plus (Memory Plus) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
   8350/tcp: "MCP server tasks (Tasks) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
   8360/tcp: "MCP server backup (Backup) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8370/tcp: "MCP server basic-memory (Basic Memory) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8380/tcp: "MCP server homeassistant (Home Assistant (ha-mcp)) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8390/tcp: "MCP server google-maps (Google Maps) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8370/tcp: "MCP server basic-memory (Basic Memory) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and read and change what your agents noted. To close it, clear the field, save and restart the app."
+  8380/tcp: "MCP server homeassistant (Home Assistant (ha-mcp)) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and change anything in your Home Assistant. To close it, clear the field, save and restart the app."
+  8390/tcp: "MCP server google-maps (Google Maps) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and use up your key. To close it, clear the field, save and restart the app."
   8410/tcp: "MCP server wireshark (Wireshark (tshark)) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8898/tcp: "MCP server ms365 (Microsoft 365 (Outlook)) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
-  8899/tcp: "MCP server spotify (Spotify) on your network. Anyone on your network can then use it without a password. Empty keeps it inside AI Manager."
+  8898/tcp: "MCP server ms365 (Microsoft 365 (Outlook)) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and read your mail and send mail as you, once you are signed in. To close it, clear the field, save and restart the app."
+  8899/tcp: "MCP server spotify (Spotify) on your network, for agents on another computer. It is open: anyone on your network can use it without a password and use your Spotify account, once you are signed in. To close it, clear the field, save and restart the app."
   3400/tcp: "Yep Anywhere, your agents' sessions in a browser or on a phone. It is open: anyone on your network can use your agents without a password and change anything in your Home Assistant. To close it, clear the field, save and restart the app."
-  7547/tcp: "GenieACS, the server your routers and access points report to (TR-069). Anyone on your network can reach it. Empty keeps it inside AI Manager."
-  3000/tcp: "GenieACS's web page on your network. Its sign-in is admin / admin until you change it, so anyone on your network could manage your devices. Empty keeps it inside AI Manager."
-  7567/tcp: "GenieACS's file server, where devices download firmware. Anyone on your network can reach it. Empty keeps it inside AI Manager."
+  7547/tcp: "GenieACS, the server your routers and access points report to (TR-069). It is open: anyone on your network can reach it without a password. To close it, clear the field, save and restart the app."
+  3000/tcp: "GenieACS's web page on your network. It is open: its sign-in is admin / admin until you change it, so anyone on your network could manage your devices. To close it, clear the field, save and restart the app."
+  7567/tcp: "GenieACS's file server, where devices download firmware. It is open: anyone on your network can reach it without a password. To close it, clear the field, save and restart the app."
 map:
   - type: homeassistant_config
     read_only: false
