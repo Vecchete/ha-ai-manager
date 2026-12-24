@@ -6,6 +6,9 @@ AI Manager puts an AI agent to work on your Home Assistant. You ask in your own 
 house and does the job. It runs **Claude Code**, **Codex** and **Antigravity** as a Home Assistant app, with your own
 account, behind a terminal and a settings page in the sidebar.
 
+**AI Manager is private.** The app starts only with an AI Manager key, which Lucas Vecchete gives to people he knows.
+Please don't ask for one, and don't install the app without one.
+
 Five things to ask it:
 
 1. "Which devices in my house are not answering, and why?"
@@ -17,7 +20,7 @@ Five things to ask it:
 ## What you need
 
 - An **AI Manager key**, sent to you personally.
-  [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
+  [About the key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 - **Home Assistant OS** with Home Assistant 2026.12 or newer, on a 64-bit machine: a Raspberry Pi 4 or 5, a mini PC
   or a virtual machine.
 - On a PC or a virtual machine, a processor with **AVX**. A virtual machine needs the processor type of its host.
@@ -60,8 +63,9 @@ Do all eight steps, in this order. None is optional.
    Repositories**.
 2. Install **AI Manager**. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
-   starts only with both.
-   [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
+   starts only with both. They are two different things: the key opens AI Manager's own program, the token your own
+   GitHub account.
+   [About the key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
    With the token, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place
    for what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key
    that only your machine has.
@@ -122,4 +126,5 @@ secret `SERVICE_KEY`, which holds an AI Manager key.
 
 ## License
 
-MIT
+MIT, for what is in this repository. **AI Manager Service**, the program it downloads, is private and not part of
+that: nobody may copy it or pass it on.

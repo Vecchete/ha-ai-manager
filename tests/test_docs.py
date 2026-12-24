@@ -165,7 +165,7 @@ def test_a_key_that_an_older_version_left_on_the_system_can_be_taken_off():
 
 
 ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key"
-HOW_TO = f"[How to get a key]({ABOUT_KEY})"
+ABOUT_LINK = f"[About the key]({ABOUT_KEY})"
 NEEDS = {"README.md": "## What you need\n", "ai_manager/README.md": "**You need**\n", "ai_manager/DOCS.md": "## What you need\n"}
 
 
@@ -173,17 +173,32 @@ NEEDS = {"README.md": "## What you need\n", "ai_manager/README.md": "**You need*
 def test_the_key_comes_first_among_what_somebody_needs(name):
     first = PAGES[name].split(NEEDS[name])[1].lstrip().split("\n- ")[0]
     said = " ".join(first.split()).replace("**", "")
-    assert said == f"- An AI Manager key, sent to you personally. {HOW_TO}."
+    assert said == f"- An AI Manager key, sent to you personally. {ABOUT_LINK}."
+    assert "An **AI Manager key**, sent to you personally." in first
 
 
-def test_how_one_gets_a_key_is_told_in_the_documentation():
-    """The field sends people to the Documentation tab, and every link of the app and its pages leads there."""
+PRIVATE = ("**AI Manager is private.** The app starts only with an AI Manager key, which Lucas Vecchete gives to people "
+           "he knows. Please don't ask for one, and don't install the app without one.")
+
+
+@pytest.mark.parametrize("name, before", [("README.md", "Five things to ask it:"), ("ai_manager/DOCS.md", "Five things to ask it:"),
+                                          ("ai_manager/README.md", "[![Add the repository")])
+def test_every_page_says_first_that_ai_manager_is_private(name, before):
+    paragraphs = [" ".join(part.split()) for part in PAGES[name].split("\n\n")]
+    assert paragraphs.count(PRIVATE) == 1
+    at = paragraphs.index(PRIVATE)
+    assert paragraphs[at + 1].startswith(before) and not any(part.startswith("## ") for part in paragraphs[:at])
+
+
+def test_who_gets_a_key_is_told_in_the_documentation():
+    """Every link about the key, of the app and of its pages, leads there."""
     told = " ".join(section("The AI Manager key").split())
-    for words in ("Lucas Vecchete makes a key for each person and sends it personally. Without one, don't install the "
-                  "app: it can't start.", "Never put a key into a GitHub issue", "which everybody can read",
+    for words in ("**Who gets one**: people Lucas Vecchete knows. He makes a key for each of them and sends it "
+                  "personally. **Keys can't be requested**, in a GitHub issue or anywhere else. Without one, don't "
+                  "install the app: it can't start. **When your key stops working**, tell him, and he sends you a new "
+                  "one.", "Never put a key into a GitHub issue", "which everybody can read",
                   "no access to your GitHub account or to your Home Assistant"):
         assert words in told, words
-    assert [name for name, text in PAGES.items() if "Lucas" in text] == ["ai_manager/DOCS.md"]
     assert re.search(r"(?m)^## The AI Manager key$", DOCS) and re.search(r"(?m)^## The GitHub token$", DOCS)
     # The README says it where somebody looks for it, without a section of its own.
     assert "## The AI Manager key" not in PAGES["README.md"] and "](#the-ai-manager-key)" not in PAGES["README.md"]
@@ -208,19 +223,57 @@ def test_the_documentation_says_what_the_key_missing_means_and_how_to_change_it(
     assert "AI Manager itself stays at its version" in " ".join(section("Updates").split())
 
 
-def test_the_newest_entry_of_the_changelog_opens_with_what_to_do():
+def test_the_two_things_for_github_stand_side_by_side():
+    install = section("Install")
+    assert ("\n\nThe app needs two things for GitHub. Each has one job, and you need both.\n\n"
+            "| | What it is for | Who makes it |\n|---|---|---|\n"
+            "| **AI Manager key** | AI Manager's own program and its updates, nothing else | Lucas Vecchete, for you |\n"
+            "| **GitHub token** | Your own GitHub account: your private repository `my-house`, and what your agents do "
+            "on GitHub | You, in four steps |\n") in install
+    assert install.index("8. Open") < install.index("The app needs two things")
+    said = " ".join(PAGES["README.md"].split())
+    assert ("AI Manager starts only with both. They are two different things: the key opens AI Manager's own program, the "
+            "token your own GitHub account. [About the key]") in said
+
+
+def test_the_license_leaves_the_private_program_out():
+    license_ = " ".join(PAGES["README.md"].split("\n## License\n")[1].split())
+    assert license_ == ("MIT, for what is in this repository. **AI Manager Service**, the program it downloads, is private "
+                        "and not part of that: nobody may copy it or pass it on.")
+
+
+def test_nothing_says_how_to_get_a_key():
+    """No page and no field."""
+    said = dict(PAGES)
+    for language in ("en", "pt-BR"):
+        said[language] = (APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8")
+    asking = re.compile(r"(?i)how to get (a key|one\*)|get a key|no key yet|says how to get one|ainda não tem uma chave|"
+                        r"como conseguir")
+    assert [name for name, text in said.items() if asking.search(" ".join(text.split()))] == []
+
+
+def test_the_changelog_says_that_keys_cannot_be_requested():
     newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
-    assert newest.split(" ", 1)[1].startswith(
+    assert newest == (
+        "0.10.1 - **AI Manager keys can't be requested.** Lucas Vecchete gives them to people he knows. The app's "
+        "messages and its documentation say so now. - Your **GitHub token** opens only your own GitHub account. The app "
+        "no longer tries it for AI Manager's own program when the key is missing: only the **AI Manager key** opens "
+        "that.")
+
+
+def test_the_entry_of_the_version_that_brought_the_key_opens_with_what_to_do():
+    entry = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## 0.10.0\n")[1].split("\n## ")[0].split())
+    assert entry.startswith(
         "**From this version on AI Manager needs an AI Manager key to update itself.** Everything keeps working and your "
         "AI tools still update, but without a key AI Manager itself stays at its version: no fixes, nothing new. **After "
         "this update**, open the app's **Configuration** tab, paste your key into **AI Manager key** and press **Save**. "
-        f"Press **Restart** when no agent is working. {HOW_TO} - ")
+        f"Press **Restart** when no agent is working. {ABOUT_LINK} - ")
 
 
 @pytest.mark.parametrize("name, words", [
-    ("README.md", "press **Save**. AI Manager starts only with both. [How to get a key]"),
-    ("ai_manager/DOCS.md", "press **Save**. AI Manager starts only with both. The next two sections say where to get "
-                           "them. 4."),
+    ("README.md", "press **Save**. AI Manager starts only with both. They are two different things"),
+    ("ai_manager/DOCS.md", "press **Save**. AI Manager starts only with both. The next two sections say more about "
+                           "each. 4."),
     ("ai_manager/README.md", "The app starts only with the key and the token.")])
 def test_it_is_said_that_the_app_needs_both(name, words):
     said = " ".join(PAGES[name].split())

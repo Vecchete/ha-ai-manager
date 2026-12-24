@@ -1,12 +1,19 @@
 # Changelog
 
+## 0.10.1
+
+- **AI Manager keys can't be requested.** Lucas Vecchete gives them to people he knows. The app's messages and its
+  documentation say so now.
+- Your **GitHub token** opens only your own GitHub account. The app no longer tries it for AI Manager's own program when
+  the key is missing: only the **AI Manager key** opens that.
+
 ## 0.10.0
 
 **From this version on AI Manager needs an AI Manager key to update itself.** Everything keeps working and your AI
 tools still update, but without a key AI Manager itself stays at its version: no fixes, nothing new. **After this
 update**, open the app's **Configuration** tab, paste your key into **AI Manager key** and press **Save**. Press
 **Restart** when no agent is working.
-[How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key)
+[About the key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key)
 
 - New field **AI Manager key** in the **Configuration** tab. The app downloads AI Manager and its updates with it.
 - A new install does not start without a key that works. Its log and a notification say why.

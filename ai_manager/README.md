@@ -6,12 +6,15 @@ writes an automation, builds a dashboard or checks what an update could break.
 AI Manager runs **Claude Code**, **Codex** and **Antigravity** next to Home Assistant, with your own account. It keeps
 what it knows about your house in a private repository, `my-house`, on your GitHub account.
 
+**AI Manager is private.** The app starts only with an AI Manager key, which Lucas Vecchete gives to people he knows.
+Please don't ask for one, and don't install the app without one.
+
 [![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
 **You need**
 
-- An AI Manager key, sent to you personally.
-  [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
+- An **AI Manager key**, sent to you personally.
+  [About the key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 - Home Assistant OS with Home Assistant 2026.12 or newer, on a 64-bit machine. A PC or virtual machine needs a
   processor with AVX.
 - 4 GB of memory works, without the heavy tools. 8 GB is recommended.

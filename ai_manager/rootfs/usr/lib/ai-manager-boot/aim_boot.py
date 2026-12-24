@@ -122,7 +122,7 @@ NO_SERVICE_NOTICE_ID = "ai_manager_service_key"
 UPDATES_NOTICE_ID = "ai_manager_updates_key"
 UPDATES_TITLE = "AI Manager can't update itself"
 ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key"
-HOW_TO = "How to get a key"
+ABOUT_WORDS = "About the key"
 # Why a new install has no program and does not start.
 NO_SERVICE = ("no key", "wrong shape", "refused", "not reached")
 OPEN_CONFIGURATION = "Open the {configuration}."
@@ -132,22 +132,24 @@ START = "On the **Info** tab, press **Start**. The first start takes about ten m
 RESTART = "Press **Restart** when no agent is working. AI Manager then updates itself again."
 STAYS = "AI Manager itself stays at this version: no fixes, nothing new."
 GOES_ON = "Everything keeps working and your AI tools still update"
-NEW_ONE = "If it still does not work, you need a new one."
+NEW_ONE = "If it still does not work, ask the person who sent it to you for a new one."
+PERSONAL = "Keys are personal and can't be requested."
+WITHOUT_ONE = f"{PERSONAL} Without one, uninstall the app."
 
 
 def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
-    """What is wrong, the steps, a last sentence, and whether the text ends with where to get a key. *key* is what the
-    field holds, of which only the number of characters is ever said."""
+    """What is wrong, the steps, a last sentence, and whether the text ends with the link about the key. *key* is what
+    the field holds, of which only the number of characters is ever said."""
     if why == "no key":
         return ("The app downloads AI Manager with your **AI Manager key**, and there is none yet.",
-                [OPEN_CONFIGURATION, PASTE, START], "", True)
+                [OPEN_CONFIGURATION, PASTE, START], WITHOUT_ONE, True)
     if why == "wrong shape":
         differs = not key.startswith("aim_")
         this = (" This one starts differently: a GitHub token goes into the field below it." if differs else
                 f" This one has {len(key)}." if len(key) != 47 else "")
         # Something else than a key in the field: there may be none yet.
         return ("What is in **AI Manager key** is not a whole key. A key is one line that starts with aim_ and has 47 "
-                "characters." + this, [OPEN_CONFIGURATION, PASTE_AGAIN, START], "", differs)
+                "characters." + this, [OPEN_CONFIGURATION, PASTE_AGAIN, START], PERSONAL if differs else "", differs)
     if why == "refused":
         return ("Your **AI Manager key** does not work. A character of it is wrong, or it is no longer valid.",
                 [OPEN_CONFIGURATION, PASTE_AGAIN, START], NEW_ONE, True)
@@ -155,14 +157,16 @@ def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
         return ("The first start downloads AI Manager from GitHub, and GitHub did not answer.",
                 ["Check this machine's internet connection.", "On the {info}, press **Start**."], "", False)
     if why == "both":  # Protection mode is on, and there is no key
+        last = WITHOUT_ONE if not key else "" if key.startswith("aim_") else PERSONAL
         return ("AI Manager needs two things before its first start: your **AI Manager key**, and **Protection mode** "
                 "off.", [OPEN_CONFIGURATION, PASTE_AGAIN if key else PASTE,
                          "On the **Info** tab, under **Controls**, turn **Protection mode** off.", "Press **Start**."],
-                "", True)
+                last, True)
     if why == "updates no key":
         return ("AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
                 f"{GOES_ON}, but {STAYS}",
-                [OPEN_CONFIGURATION, "Paste your key into **AI Manager key** and press **Save**.", RESTART], "", True)
+                [OPEN_CONFIGURATION, "Paste your key into **AI Manager key** and press **Save**.", RESTART], PERSONAL,
+                True)
     # One text for a key that never worked and for one that stopped working.
     return (f"The **AI Manager key** of this install does not work, so {STAYS} {GOES_ON}.",
             [OPEN_CONFIGURATION, "Clear **AI Manager key**, paste your key, the whole line, and press **Save**.",
@@ -175,7 +179,7 @@ def key_notification(why: str, slug: str, key: str = "") -> str:
     tabs = {name: f"[{words}](/config/app/{slug}/{page})" if slug else words for name, page, words in (
         ("configuration", "config", "Configuration tab of AI Manager"), ("info", "info", "Info tab of AI Manager"))}
     listed = [f"{number}. {step.format(**tabs)}" for number, step in enumerate(steps, 1)]
-    end = " ".join(part for part in (last, f"[{HOW_TO}]({ABOUT_KEY})" if how else "") if part)
+    end = " ".join(part for part in (last, f"[{ABOUT_WORDS}]({ABOUT_KEY})" if how else "") if part)
     return "\n".join([opening, "", *listed, *(["", end] if end else [])])
 
 
@@ -185,7 +189,7 @@ def key_page(why: str, key: str = "") -> str:
     plain = {"configuration": "Configuration tab of AI Manager", "info": "Info tab of AI Manager"}
     listed = [textwrap.fill(step.format(**plain).replace("**", ""), 72, initial_indent=f"  {number}. ",
                             subsequent_indent="     ") for number, step in enumerate(steps, 1)]
-    end = [*([textwrap.fill(last, 72)] if last else []), *([f"{HOW_TO}:", ABOUT_KEY] if how else [])]
+    end = [*([textwrap.fill(last, 72)] if last else []), *([f"{ABOUT_WORDS}:", ABOUT_KEY] if how else [])]
     rule = "-" * 72
     # The address is longer than a line, and stays whole so that it can be opened.
     return "\n".join([rule, NOTICE_TITLE, "", textwrap.fill(opening.replace("**", ""), 72), "", *listed,

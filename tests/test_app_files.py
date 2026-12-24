@@ -132,13 +132,12 @@ def test_the_options_are_the_ones_the_engine_reads():
     ("en", "AI Manager key",
      "The key you were sent for AI Manager: one line that starts with aim_. The app downloads AI Manager and its "
      "updates with it, so a new install does not start without it. It gives no access to your GitHub account or to your "
-     "Home Assistant. It was made for you, so keep it to yourself. No key yet? The Documentation tab says how to get "
-     "one."),
+     "Home Assistant. It was made for you, so keep it to yourself. Keys can't be requested."),
     ("pt-BR", "Chave do AI Manager (AI Manager key)",
      "A chave que você recebeu para o AI Manager: uma linha que começa com aim_. O app baixa o AI Manager e as "
      "atualizações com ela, então uma instalação nova não inicia sem ela. Ela não dá acesso à sua conta do GitHub nem "
-     "ao seu Home Assistant. Foi feita para você, então não a compartilhe. Ainda não tem uma chave? A aba Documentação "
-     "diz como conseguir uma.")])
+     "ao seu Home Assistant. Foi feita para você, então não a compartilhe. Não é possível pedir uma "
+     "chave.")])
 def test_the_ai_manager_key_is_the_first_field(language, name, words):
     """Home Assistant shows the fields in the order of the schema."""
     assert list(CONFIG["schema"])[0] == "ai_manager_key" and list(CONFIG["options"])[0] == "ai_manager_key"

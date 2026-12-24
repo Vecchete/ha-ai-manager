@@ -7,6 +7,9 @@ An agent here is a program from one of three makers: **Claude Code** (Anthropic)
 or **Antigravity** (Google). You use it with your own account. AI Manager installs the three, keeps them up to date,
 gives them the tools for your house and puts them in the Home Assistant sidebar.
 
+**AI Manager is private.** The app starts only with an AI Manager key, which Lucas Vecchete gives to people he knows.
+Please don't ask for one, and don't install the app without one.
+
 Five things to ask it:
 
 1. "Which devices in my house are not answering, and why?"
@@ -20,7 +23,7 @@ You can ask in your own language. The house instructions are written in English 
 ## What you need
 
 - An **AI Manager key**, sent to you personally.
-  [How to get a key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
+  [About the key](https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key).
 - **Home Assistant OS** with Home Assistant 2026.12 or newer, on a 64-bit machine: a Raspberry Pi 4 or 5, a mini PC
   or a virtual machine.
 - On a PC or a virtual machine, a processor with **AVX**. A virtual machine needs the processor type of its host.
@@ -88,7 +91,7 @@ them.
    `https://github.com/Vecchete/ha-ai-manager`.
 2. Install **AI Manager** from the app store. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
-   starts only with both. The next two sections say where to get them.
+   starts only with both. The next two sections say more about each.
 4. On the **Info** tab, under **Controls**, turn **Protection mode** off. AI Manager does not start while it is on.
    This gives the agents the operating system under Home Assistant. It needs no SSH. Home Assistant now says
    "Protection mode disabled!" on this page, and that is how it has to be. **Root access** says what it means.
@@ -100,14 +103,23 @@ them.
 8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** and press **Save**. Now
    your automations can ask an agent. **Automations that ask an agent** says how.
 
+The app needs two things for GitHub. Each has one job, and you need both.
+
+| | What it is for | Who makes it |
+|---|---|---|
+| **AI Manager key** | AI Manager's own program and its updates, nothing else | Lucas Vecchete, for you |
+| **GitHub token** | Your own GitHub account: your private repository `my-house`, and what your agents do on GitHub | You, in four steps |
+
 ## The AI Manager key
 
 The app downloads AI Manager and its updates with this key. It is one line that starts with `aim_`, and it does not
 expire. It gives no access to your GitHub account or to your Home Assistant. It was made for you, so keep it to
 yourself.
 
-**How to get one**: Lucas Vecchete makes a key for each person and sends it personally. Without one, don't install the
-app: it can't start.
+**Who gets one**: people Lucas Vecchete knows. He makes a key for each of them and sends it personally. **Keys can't be
+requested**, in a GitHub issue or anywhere else. Without one, don't install the app: it can't start.
+
+**When your key stops working**, tell him, and he sends you a new one.
 
 **Never put a key into a GitHub issue**, which everybody can read.
 

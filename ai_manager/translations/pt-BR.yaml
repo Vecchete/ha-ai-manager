@@ -1,7 +1,7 @@
 configuration:
   ai_manager_key:
     name: "Chave do AI Manager (AI Manager key)"
-    description: "A chave que você recebeu para o AI Manager: uma linha que começa com aim_. O app baixa o AI Manager e as atualizações com ela, então uma instalação nova não inicia sem ela. Ela não dá acesso à sua conta do GitHub nem ao seu Home Assistant. Foi feita para você, então não a compartilhe. Ainda não tem uma chave? A aba Documentação diz como conseguir uma."
+    description: "A chave que você recebeu para o AI Manager: uma linha que começa com aim_. O app baixa o AI Manager e as atualizações com ela, então uma instalação nova não inicia sem ela. Ela não dá acesso à sua conta do GitHub nem ao seu Home Assistant. Foi feita para você, então não a compartilhe. Não é possível pedir uma chave."
   github_token:
     name: "Token do GitHub"
     description: "Um token da sua própria conta gratuita do GitHub. O AI Manager não inicia sem ele. Ele cria lá um repositório privado, my-house, que é o lugar principal para o que ele sabe sobre a sua casa, as suas próprias regras para os agentes, os seus scripts e as senhas, criptografadas com uma chave que só esta máquina tem. A aba Documentação tem um link que abre o GitHub com os três direitos já preenchidos: repo (o seu repositório privado), read:org (a ferramenta de login do GitHub exige) e admin:public_key (coloca a chave de Git dos agentes na sua conta). Escolha No expiration, ou o AI Manager avisa 14 dias antes de o token vencer. Depois do primeiro início este campo só diz que o token está guardado. Digite um novo para trocar."

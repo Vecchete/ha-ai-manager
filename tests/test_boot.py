@@ -5,6 +5,7 @@ import base64
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -636,7 +637,10 @@ def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path,
     assert KEY[4:12] not in log + notice["message"]
 
 
-HOW = f"[How to get a key]({aim_boot.ABOUT_KEY})"
+HOW = f"[About the key]({aim_boot.ABOUT_KEY})"
+PERSONAL = "Keys are personal and can't be requested."
+WITHOUT_ONE = PERSONAL + " Without one, uninstall the app."
+NEW_ONE = "If it still does not work, ask the person who sent it to you for a new one."
 CONFIGURATION = "1. Open the [Configuration tab of AI Manager](/config/app/x_ai/config)."
 AGAIN = "2. Clear **AI Manager key**, copy your key again, the whole line, paste it and press **Save**."
 START = "3. On the **Info** tab, press **Start**. The first start takes about ten minutes."
@@ -648,32 +652,37 @@ RESTART = "3. Press **Restart** when no agent is working. AI Manager then update
 
 
 @pytest.mark.parametrize("why, key, words", [
-    ("no key", "", [NO_KEY_OPENS, "", CONFIGURATION, PASTE, START, "", HOW]),
+    ("no key", "", [NO_KEY_OPENS, "", CONFIGURATION, PASTE, START, "", f"{WITHOUT_ONE} {HOW}"]),
     ("wrong shape", "aim_" + "x" * 27, [SHAPE + " This one has 31.", "", CONFIGURATION, AGAIN, START]),
     ("wrong shape", "aim_" + "x" * 44, [SHAPE + " This one has 48.", "", CONFIGURATION, AGAIN, START]),
     ("wrong shape", "ghp_" + "x" * 36, [SHAPE + " This one starts differently: a GitHub token goes into the field "
-                                        "below it.", "", CONFIGURATION, AGAIN, START, "", HOW]),
+                                        "below it.", "", CONFIGURATION, AGAIN, START, "", f"{PERSONAL} {HOW}"]),
     ("wrong shape", "aim_" + "x" * 42 + "=", [SHAPE, "", CONFIGURATION, AGAIN, START]),
     ("refused", KEY, [REFUSED_OPENS, "", CONFIGURATION, AGAIN, START, "",
-                      "If it still does not work, you need a new one. " + HOW]),
+                      f"{NEW_ONE} {HOW}"]),
     ("not reached", "", ["The first start downloads AI Manager from GitHub, and GitHub did not answer.", "",
                          "1. Check this machine's internet connection.",
                          "2. On the [Info tab of AI Manager](/config/app/x_ai/info), press **Start**."]),
     ("both", "", ["AI Manager needs two things before its first start: your **AI Manager key**, and **Protection "
                   "mode** off.", "", CONFIGURATION, PASTE,
                   "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.", "4. Press **Start**.",
-                  "", HOW]),
+                  "", f"{WITHOUT_ONE} {HOW}"]),
+    ("both", "ghp_" + "x" * 36, ["AI Manager needs two things before its first start: your **AI Manager key**, and "
+                                 "**Protection mode** off.", "", CONFIGURATION, AGAIN,
+                                 "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.",
+                                 "4. Press **Start**.", "", f"{PERSONAL} {HOW}"]),
     ("both", "aim_short", ["AI Manager needs two things before its first start: your **AI Manager key**, and "
                            "**Protection mode** off.", "", CONFIGURATION, AGAIN,
                            "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.",
                            "4. Press **Start**.", "", HOW]),
     ("updates no key", "", ["AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
                             "Everything keeps working and your AI tools still update, but " + STAYS, "", CONFIGURATION,
-                            "2. Paste your key into **AI Manager key** and press **Save**.", RESTART, "", HOW]),
+                            "2. Paste your key into **AI Manager key** and press **Save**.", RESTART, "",
+                            f"{PERSONAL} {HOW}"]),
     ("updates refused", "", ["The **AI Manager key** of this install does not work, so " + STAYS +
                              " Everything keeps working and your AI tools still update.", "", CONFIGURATION,
                              "2. Clear **AI Manager key**, paste your key, the whole line, and press **Save**.",
-                             RESTART, "", "If it still does not work, you need a new one. " + HOW])])
+                             RESTART, "", f"{NEW_ONE} {HOW}"])])
 def test_the_words_of_each_message(why, key, words):
     assert aim_boot.key_notification(why, "x_ai", key) == "\n".join(words)
     bare = aim_boot.key_notification(why, "", key)
@@ -689,13 +698,22 @@ def test_the_words_of_each_message(why, key, words):
     assert "**" not in page and "[" not in page and "xxxxx" not in page
     said = " ".join(page.split())
     for part in words:
-        if part and HOW not in part:
+        part = part.replace(HOW, "").strip()
+        if part:
             plain = part.replace("**", "").replace("[Configuration tab of AI Manager](/config/app/x_ai/config)",
                                                    "Configuration tab of AI Manager").replace(
                 "[Info tab of AI Manager](/config/app/x_ai/info)", "Info tab of AI Manager")
             assert " ".join(plain.split()) in said, plain
+    assert ("About the key:" in lines) == (aim_boot.ABOUT_KEY in lines)
     assert aim_boot.ABOUT_KEY == ("https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md"
                                   "#the-ai-manager-key")
+
+
+def test_no_message_says_how_to_get_a_key():
+    for why in ("both", "updates no key", "updates refused", *aim_boot.NO_SERVICE):
+        for key in ("", "aim_short", "ghp_" + "x" * 36, KEY):
+            said = " ".join((aim_boot.key_notification(why, "x_ai", key) + aim_boot.key_page(why, key)).split())
+            assert not re.search(r"(?i)how to get|get a key|you need a new one", said), (why, key)
 
 
 @pytest.mark.parametrize("key, says", [("aim_short", "This one has 9."), ("the wrong field " + "x" * 40,
