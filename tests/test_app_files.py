@@ -147,6 +147,15 @@ def test_the_ai_manager_key_is_the_first_field(language, name, words):
     assert translations["configuration"]["ai_manager_key"] == {"name": name, "description": words}
 
 
+@pytest.mark.parametrize("language", ["en", "pt-BR"])
+def test_a_phone_shows_the_whole_text_of_every_field(language):
+    """Home Assistant shows these texts as they are: a long address does not wrap, and cut off every line on a phone."""
+    translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
+    said = [*(field["description"] for field in translations["configuration"].values()), *translations["network"].values()]
+    assert len(said) > 30
+    assert [word for text in said for word in text.split() if len(word) > 40] == []
+
+
 # Ports of the engine's definitions that never reach the LAN, so the Network section leaves them out: GenieACS's
 # database and its API listen on the loopback only (the API has no login), and the remote-control daemons listen on no
 # port at all (the number only names the process for the engine).

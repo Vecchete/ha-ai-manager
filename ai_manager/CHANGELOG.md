@@ -10,6 +10,7 @@ app, paste your key into **AI Manager key** and press **Save**. Press **Restart*
 - New field **AI Manager key** in the **Configuration** tab. The app downloads AI Manager and its updates with it.
 - A new install does not start without a key that works. Its log and a notification say why.
 - The app's image no longer holds a copy of AI Manager. A new install downloads it at its first start.
+- On a phone, the text under **GitHub token** is no longer cut off.
 
 ## 0.9.0
 

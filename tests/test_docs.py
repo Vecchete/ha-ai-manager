@@ -47,13 +47,16 @@ def test_the_repository_can_be_added_with_one_click(name):
 
 
 def test_the_token_is_asked_for_with_the_same_rights_everywhere():
-    """The link fills them in. It stands on every page that asks for the token."""
-    texts = [PAGES["README.md"], DOCS]
-    for language in ("en", "pt-BR"):
+    """The link fills them in. It stands on every page that asks for the token. The field shows no links, so its text
+    names the rights and says where the link is."""
+    pages, fields = [PAGES["README.md"], DOCS], []
+    for language, where in (("en", "the Documentation tab has a link"), ("pt-BR", "a aba Documentação tem um link")):
         translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
-        texts.append(translations["configuration"]["github_token"]["description"])
-    for text in texts:
+        fields.append(translations["configuration"]["github_token"]["description"])
+        assert TOKEN_LINK.split("?")[0] in fields[-1] and where in fields[-1]
+    for text in pages:
         assert TOKEN_LINK in text
+    for text in pages + fields:
         for words in ("my-house", "repo", "read:org", "admin:public_key"):
             assert words in text, words
         assert "`workflow`" not in text and ",workflow" not in text
