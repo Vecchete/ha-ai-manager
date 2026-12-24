@@ -840,7 +840,7 @@ class Boot:
     # the whole boot ------------------------------------------------------------------------------------------
 
     def run(self, token: str = "") -> int:
-        # Before anything in /data is read or written.
+        # Before anything in /data is written.
         if not self.system_open(token):
             key = self.key_text()
             if SERVICE_KEY.fullmatch(key) or self.usable_checkout():
