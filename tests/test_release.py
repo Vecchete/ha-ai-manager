@@ -87,12 +87,13 @@ def test_no_step_prints_the_key():
         assert not re.search(r"(echo|printf|cat)[^\n|>]*\$\{?SERVICE_KEY|set -x|cat [^\n]*options\.json\b(?!')", text)
 
 
-@pytest.mark.parametrize("key, code", [("", 0), ("aim_" + "A" * 43, 0), ("not a key", 1)])
+@pytest.mark.parametrize("key, code", [("", 0), ("aim_" + "A" * 43, 0), (" aim_" + "A" * 20 + "\n" + "A" * 23, 0),
+                                       ("not a key", 1)])
 def test_the_workflows_get_a_git_over_ssh_from_the_key(tmp_path, key, code):
     done = subprocess.run([sys.executable, str(ROOT / "tests" / "service_ssh.py"), str(tmp_path / "k")],
                           env={**os.environ, "SERVICE_KEY": key}, capture_output=True, text=True, check=False)
     assert done.returncode == code and "A" * 10 not in done.stdout + done.stderr
-    if key.startswith("aim_"):
+    if key.strip().startswith("aim_"):
         assert done.stdout == f"{tmp_path / 'k' / 'ssh'}\n" and os.access(tmp_path / "k" / "ssh", os.X_OK)
     else:
         assert done.stdout == "" and not (tmp_path / "k").exists()
@@ -104,6 +105,6 @@ def test_the_smoke_test_can_be_run():
 
 def test_the_smoke_test_checks_what_the_image_holds_and_a_wrong_key():
     text = (ROOT / "tests" / "smoke_image.sh").read_text(encoding="utf-8")
-    for words in ("SERVICE_KEY", "/data/options.json", "/usr/lib/ai-manager/service.commit", "-name '*.bundle'",
+    for words in ("SERVICE_KEY", "ai_manager_key", "/data/options.json", "/usr/lib/ai-manager/service.commit", "-name '*.bundle'",
                   "-name .git", "with a wrong key it ended with", "merge-base --is-ancestor"):
         assert words in text, words

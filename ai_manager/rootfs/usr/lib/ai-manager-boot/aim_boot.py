@@ -115,38 +115,76 @@ def notice(slug: str) -> str:
             "The **Documentation** tab there says what this gives the agents, under **Root access**.")
 
 
-# Why a new install has no program and does not start: what is wrong, what it means, what to do. The app's log and Home
-# Assistant's notification say these words. {where} is the app's page.
+# What a person reads about the AI Manager key: in Home Assistant's notifications, and in the app's log. {configuration}
+# and {info} are the app's tabs.
 NO_SERVICE_NOTICE_ID = "ai_manager_service_key"
-ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key"
-PASTE_KEY = ("Open {where}.",
-             "On the **Configuration** tab, paste your key into **AI Manager key** and press **Save**.",
-             "On the **Info** tab, press **Start**.")
-NO_SERVICE: dict[str, tuple[str, str, tuple[str, ...]]] = {
-    "no key": ("it has no AI Manager key", "It fetches its program with that key.", PASTE_KEY),
-    "refused": ("the AI Manager key does not work",
-                "Check that the whole key is there: aim_ and 43 more characters.", PASTE_KEY),
-    "not reached": ("it cannot reach GitHub", "It fetches its program from GitHub at the first start.",
-                    ("Check that this machine has internet.", "Open {where}.", "On the **Info** tab, press **Start**.")),
-}
+# The engine uses the same one, so that either says it once.
+UPDATES_NOTICE_ID = "ai_manager_updates_key"
+UPDATES_TITLE = "AI Manager can't update itself"
+ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key"
+HOW_TO = "How to get a key"
+# Why a new install has no program and does not start.
+NO_SERVICE = ("no key", "wrong shape", "refused", "not reached")
+OPEN_CONFIGURATION = "Open the {configuration}."
+PASTE = "Paste your key into **AI Manager key**, the whole line from aim_ on, and press **Save**."
+PASTE_AGAIN = "Clear **AI Manager key**, copy your key again, the whole line, paste it and press **Save**."
+START = "On the **Info** tab, press **Start**. The first start takes about ten minutes."
+RESTART = "Press **Restart** when no agent is working. AI Manager then updates itself again."
+STAYS = "AI Manager itself stays at this version: no fixes, nothing new."
+GOES_ON = "Everything keeps working and your AI tools still update"
 
 
-def no_service_page(why: str) -> str:
-    """The text for the app's log."""
-    wrong, means, steps = NO_SERVICE[why]
+def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
+    """What is wrong, the steps, a last sentence, and whether the text ends with where to get a key. *key* is what the
+    field holds, of which only the number of characters is ever said."""
+    if why == "no key":
+        return ("The app downloads AI Manager with your **AI Manager key**, and there is none yet.",
+                [OPEN_CONFIGURATION, PASTE, START], "", True)
+    if why == "wrong shape":
+        this = (" This one starts differently: a GitHub token goes into the field below it."
+                if not key.startswith("aim_") else f" This one has {len(key)}." if len(key) != 47 else "")
+        return ("What is in **AI Manager key** is not a whole key. A key is one line that starts with aim_ and has 47 "
+                "characters." + this, [OPEN_CONFIGURATION, PASTE_AGAIN, START], "", False)
+    if why == "refused":
+        return ("Your **AI Manager key** does not work. A character of it is wrong, or it is no longer valid.",
+                [OPEN_CONFIGURATION, PASTE_AGAIN, START], "If it still does not work, you need a new one.", True)
+    if why == "not reached":
+        return ("The first start downloads AI Manager from GitHub, and GitHub did not answer.",
+                ["Check this machine's internet connection.", "On the {info}, press **Start**."], "", False)
+    if why == "both":  # Protection mode is on, and there is no key
+        return ("AI Manager needs two things before its first start: your **AI Manager key**, and **Protection mode** "
+                "off.", [OPEN_CONFIGURATION, PASTE,
+                         "On the **Info** tab, under **Controls**, turn **Protection mode** off.", "Press **Start**."],
+                "", True)
+    if why == "updates no key":
+        return ("AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
+                f"{GOES_ON}, but {STAYS}",
+                [OPEN_CONFIGURATION, "Paste your key into **AI Manager key** and press **Save**.", RESTART], "", True)
+    return (f"The **AI Manager key** of this install does not work any more, so {STAYS} {GOES_ON}.",
+            [OPEN_CONFIGURATION, "Clear **AI Manager key**, paste your new key and press **Save**.", RESTART], "", True)
+
+
+def key_notification(why: str, slug: str, key: str = "") -> str:
+    """The notification's text, in Markdown. Without the app's slug its tabs cannot be linked."""
+    opening, steps, last, how = key_message(why, key)
+    tabs = {name: f"[{words}](/config/app/{slug}/{page})" if slug else words for name, page, words in (
+        ("configuration", "config", "Configuration tab of AI Manager"), ("info", "info", "Info tab of AI Manager"))}
+    listed = [f"{number}. {step.format(**tabs)}" for number, step in enumerate(steps, 1)]
+    end = " ".join(part for part in (last, f"[{HOW_TO}]({ABOUT_KEY})" if how else "") if part)
+    return "\n".join([opening, "", *listed, *(["", end] if end else [])])
+
+
+def key_page(why: str, key: str = "") -> str:
+    """The same words for the app's log, when the app does not start."""
+    opening, steps, last, how = key_message(why, key)
+    plain = {"configuration": "Configuration tab of AI Manager", "info": "Info tab of AI Manager"}
+    listed = [textwrap.fill(step.format(**plain).replace("**", ""), 72, initial_indent=f"  {number}. ",
+                            subsequent_indent="     ") for number, step in enumerate(steps, 1)]
+    end = [*([textwrap.fill(last, 72)] if last else []), *([f"{HOW_TO}:", ABOUT_KEY] if how else [])]
     rule = "-" * 72
-    listed = [textwrap.fill(step.format(where="Settings > Apps > AI Manager").replace("**", ""), 72,
-                            initial_indent=f"  {number}. ", subsequent_indent="     ")
-              for number, step in enumerate(steps, 1)]
-    return "\n".join([rule, textwrap.fill(f"AI Manager does not start: {wrong}.", 72), "", textwrap.fill(means, 72), "",
-                      *listed, "", "About the key:", ABOUT_KEY, rule])
-
-
-def no_service_notice(why: str, slug: str) -> str:
-    """The notification's text, in Markdown."""
-    wrong, means, steps = NO_SERVICE[why]
-    listed = [f"{number}. {step.format(where=app_link(slug))}" for number, step in enumerate(steps, 1)]
-    return "\n".join([f"AI Manager does not start: {wrong}. {means}", "", *listed, "", f"[About the key]({ABOUT_KEY})"])
+    # The address is longer than a line, and stays whole so that it can be opened.
+    return "\n".join([rule, NOTICE_TITLE, "", textwrap.fill(opening.replace("**", ""), 72), "", *listed,
+                      *(["", *end] if end else []), rule])
 
 
 def key_files(folder: Path, key: str) -> dict[str, tuple[str, int]]:
@@ -162,15 +200,20 @@ def key_files(folder: Path, key: str) -> dict[str, tuple[str, int]]:
 
 
 def write_key_folder(folder: Path, key: str) -> bool:
-    """Write the folder through which git reads the engine's repository with *key*, or remove it when *key* is none.
-    Only what differs is written. The result says whether the folder is there."""
-    if not SERVICE_KEY.fullmatch(key):
+    """Write the folder through which git reads the engine's repository with *key*. It is missing while *key* is empty,
+    and empty while *key* is no key: the engine tells the two apart by that. Only what differs is written. The result says
+    whether the folder is there."""
+    if not key:
         if folder.is_dir():
             shutil.rmtree(folder)
         return False
     folder.mkdir(parents=True, exist_ok=True)
     if folder.stat().st_mode & 0o777 != 0o700:
         folder.chmod(0o700)
+    if not SERVICE_KEY.fullmatch(key):
+        for name in ("key", "known_hosts", "ssh"):
+            (folder / name).unlink(missing_ok=True)
+        return True
     for name, (text, mode) in key_files(folder, key).items():
         path = folder / name
         if not path.is_file() or path.read_text(encoding="utf-8") != text:
@@ -212,6 +255,8 @@ class Boot:
     # A new install that cannot reach GitHub tries again: how often, and for how long.
     retry_every: float = 10
     retry_for: float = 120
+    # What this start's fetch of the image's commit came to: "fetched", "refused", or nothing.
+    image_fetch: str = ""
     container_file: Path = Path("/etc/ai-manager/container.json")
     skel: Path = Path("/etc/skel")
     supervisor_url: str = "http://supervisor"
@@ -400,7 +445,8 @@ class Boot:
         return text if re.fullmatch(r"[0-9a-f]{40}", text) else ""
 
     def key_text(self) -> str:
-        return str(self.options().get("service_key") or "").strip()
+        """The option without white space, inside it too: a mail program breaks long lines."""
+        return "".join(str(self.options().get("ai_manager_key") or "").split())
 
     def service_key(self) -> None:
         """Write or remove the key folder, as the option says, for the agent user."""
@@ -428,7 +474,7 @@ class Boot:
         """Clone the engine into *staging*. Returns why it could not, a key of NO_SERVICE, or an empty string."""
         key = self.key_text()
         if key and not SERVICE_KEY.fullmatch(key):
-            return "refused"
+            return "wrong shape"
         url, config = self.source()
         end = time.monotonic() + self.retry_for
         while True:
@@ -474,7 +520,10 @@ class Boot:
         said = self.reach(*config, "fetch", "--quiet", url, f"+refs/heads/{BRANCH}:refs/aim-image/{BRANCH}",
                           cwd=self.checkout)
         if said is None and self.has_commit(commit):
+            self.image_fetch = "fetched"
             return True
+        if said is not None and any(words in said for words in REFUSED_BY_GITHUB):
+            self.image_fetch = "refused"
         why = f"{BRANCH} does not have it" if said is None else git_line(said)
         self.log(f"the image's {commit[:12]} could not be fetched, the checkout stays as it is: {why}")
         return False
@@ -486,12 +535,15 @@ class Boot:
             return None
         return int(text) if text.isdigit() else None
 
+    def usable_checkout(self) -> bool:
+        return ((self.checkout / ".git").exists()
+                and self.git("rev-parse", "--verify", "HEAD", cwd=self.checkout).returncode == 0)
+
     def prepare_checkout(self) -> str:
         """Seed, fast-forward or reset the checkout. Returns what happened, for the tests and the log, or a key of
         NO_SERVICE when there is no checkout and none could be made."""
         commit = self.image_commit()
-        if not (self.checkout / ".git").exists() or self.git("rev-parse", "--verify", "HEAD",
-                                                              cwd=self.checkout).returncode != 0:
+        if not self.usable_checkout():
             return self.seed(commit)
         if not commit:
             return "current"  # an image built by hand names no commit
@@ -773,12 +825,28 @@ class Boot:
         except Exception:  # noqa: BLE001 - Home Assistant is often not up yet, and a restart of it drops the notice
             pass
 
+    def tell_no_updates(self, token: str) -> None:
+        """Say in Home Assistant that AI Manager cannot update itself. An engine from before the key says nothing about
+        it, so the image does, once: the start does not wait for Home Assistant."""
+        if not token:
+            return
+        why = "updates refused" if self.key_text() else "updates no key"
+        message = key_notification(why, str(self.own_info(token).get("slug") or ""))
+        try:
+            self.notification("create", token, UPDATES_NOTICE_ID, title=UPDATES_TITLE, message=message)
+        except Exception as err:  # noqa: BLE001 - Home Assistant starts after the app when the machine starts
+            self.log(f"Home Assistant could not be told: {err.__class__.__name__}: {err}")
+
     # the whole boot ------------------------------------------------------------------------------------------
 
     def run(self, token: str = "") -> int:
         # Before anything in /data is read or written.
         if not self.system_open(token):
-            self.refuse(token, REFUSAL, NOTICE_ID, notice)
+            key = self.key_text()
+            if SERVICE_KEY.fullmatch(key) or self.usable_checkout():
+                self.refuse(token, REFUSAL, NOTICE_ID, notice)
+            else:  # both things in one text, so that a new install is not refused twice
+                self.refuse(token, key_page("both"), NOTICE_ID, lambda slug: key_notification("both", slug))
             return 1
         self.take_back_notice(token, NOTICE_ID)
         self.step("the /data layout", self.layout)
@@ -786,9 +854,15 @@ class Boot:
         self.step("the AI Manager key", self.service_key)
         done = self.step("the checkout", self.prepare_checkout)
         if done in NO_SERVICE:
-            self.refuse(token, no_service_page(done), NO_SERVICE_NOTICE_ID, lambda slug: no_service_notice(done, slug))
+            key = self.key_text()
+            self.refuse(token, key_page(done, key), NO_SERVICE_NOTICE_ID,
+                        lambda slug: key_notification(done, slug, key))
             return 1
         self.take_back_notice(token, NO_SERVICE_NOTICE_ID)
+        if self.image_fetch == "fetched":
+            self.take_back_notice(token, UPDATES_NOTICE_ID)
+        elif self.image_fetch == "refused":
+            self.tell_no_updates(token)
         supervisor = self.step("the Supervisor", lambda: self.app_info(token)) or ({}, "", "")
         self.step("the old options", lambda: self.forget_old_options(supervisor[0], token))
         self.step("the certificate", lambda: self.tls(supervisor[2], supervisor[1]))

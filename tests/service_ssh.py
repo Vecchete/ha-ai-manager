@@ -16,17 +16,18 @@ BOOT = Path(__file__).resolve().parents[1] / "ai_manager" / "rootfs" / "usr" / "
 
 
 def main(folder: str) -> int:
-    key = os.environ.get("SERVICE_KEY", "").strip()
+    key = "".join(os.environ.get("SERVICE_KEY", "").split())
     if not key:
         return 0
     spec = importlib.util.spec_from_file_location("aim_boot", BOOT)
     boot = importlib.util.module_from_spec(spec)
     sys.modules["aim_boot"] = boot
     spec.loader.exec_module(boot)
-    target = Path(folder).resolve()
-    if not boot.write_key_folder(target, key):
+    if not boot.SERVICE_KEY.fullmatch(key):
         print("SERVICE_KEY is not an AI Manager key", file=sys.stderr)
         return 1
+    target = Path(folder).resolve()
+    boot.write_key_folder(target, key)
     print(target / "ssh")
     return 0
 

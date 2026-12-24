@@ -363,7 +363,7 @@ def test_a_broken_checkout_is_set_aside_and_seeded_again(tmp_path, service):
 # the AI Manager key --------------------------------------------------------------------------------------------
 
 def with_key(boot, key) -> aim_boot.Boot:
-    (boot.data / "options.json").write_text(json.dumps({"service_key": key}), encoding="utf-8")
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": key}), encoding="utf-8")
     boot.app.mkdir(parents=True, exist_ok=True)
     boot.service_key()
     return boot
@@ -419,15 +419,32 @@ def test_a_second_start_writes_nothing_and_a_new_key_is_written(tmp_path, servic
     assert (boot.key_folder / "key").stat().st_mode & 0o777 == 0o600 and boot.key_folder.stat().st_mode & 0o777 == 0o700
 
 
-@pytest.mark.parametrize("key", ["", "   ", None, "aim_short", KEY[:-1], KEY + "A", KEY.replace("aim_", "abc_"),
-                                 KEY[:-1] + "=", KEY[:20] + " " + KEY[21:]])
-def test_without_a_key_there_is_no_folder(tmp_path, service, key):
+@pytest.mark.parametrize("key", ["", "   \n\t", None])
+def test_an_empty_field_leaves_no_folder(tmp_path, service, key):
     boot = make_boot(tmp_path, service)
     with_key(boot, key)
     assert not boot.key_folder.exists()
     with_key(boot, KEY)
     with_key(boot, key)
     assert not boot.key_folder.exists()
+
+
+@pytest.mark.parametrize("key", ["aim_short", KEY[:-1], KEY + "A", KEY.replace("aim_", "abc_"), KEY[:-1] + "=",
+                                 "ghp_" + "a" * 36])
+def test_a_text_that_is_no_key_leaves_the_folder_empty(tmp_path, service, key):
+    """The engine tells "no key" from "a key that does not work" by whether the folder is there."""
+    boot = make_boot(tmp_path, service)
+    with_key(boot, key)
+    assert boot.key_folder.stat().st_mode & 0o777 == 0o700 and list(boot.key_folder.iterdir()) == []
+    with_key(boot, KEY)
+    with_key(boot, key)
+    assert boot.key_folder.is_dir() and list(boot.key_folder.iterdir()) == []
+
+
+def test_white_space_inside_a_key_goes_too(tmp_path, service):
+    """A mail program breaks a long line."""
+    boot = with_key(make_boot(tmp_path, service), f" {KEY[:20]}\r\n  {KEY[20:30]} \t{KEY[30:]}\n")
+    assert boot.key_text() == KEY and (boot.key_folder / "ssh").is_file()
 
 
 def test_the_key_folder_belongs_to_the_agent_user(tmp_path, service, monkeypatch):
@@ -438,6 +455,9 @@ def test_the_key_folder_belongs_to_the_agent_user(tmp_path, service, monkeypatch
     with_key(boot, KEY)
     assert sorted(given) == sorted((path, *boot.agent_ids) for path in (
         boot.key_folder, *(boot.key_folder / name for name in ("key", "known_hosts", "ssh"))))
+    given.clear()
+    with_key(boot, "aim_short")
+    assert given == [(boot.key_folder, *boot.agent_ids)]
 
 
 @pytest.fixture
@@ -487,7 +507,7 @@ def test_with_a_key_the_engine_is_cloned_and_fetched_with_it(tmp_path, service, 
 def test_the_boot_writes_the_key_folder_before_it_fetches(tmp_path, service, github, monkeypatch):
     boot = make_boot(tmp_path, service)
     boot.service_ssh = github.address
-    (boot.data / "options.json").write_text(json.dumps({"service_key": KEY}), encoding="utf-8")
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": KEY}), encoding="utf-8")
     monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
     monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
     fake_supervisor(boot, {}, {})
@@ -500,7 +520,7 @@ def refused_boot(tmp_path, service, github, key, says):
     """A new install whose engine GitHub does not give: the whole boot, with a Home Assistant that listens."""
     boot = make_boot(tmp_path, service)
     boot.service_ssh = boot.service_https = github.address
-    (boot.data / "options.json").write_text(json.dumps({"service_key": key, "github_token": "ghp_x"}), encoding="utf-8")
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": key, "github_token": "ghp_x"}), encoding="utf-8")
     github.answer(says)
     boot.asked = []
 
@@ -520,15 +540,18 @@ DENIED = "git@ssh.github.com: Permission denied (publickey).\n"
 UNREACHED = "ssh: Could not resolve hostname ssh.github.com: Temporary failure in name resolution\n"
 
 
-@pytest.mark.parametrize("key, says, wrong, reason", [
-    ("", NO_KEY_SAYS, "it has no AI Manager key", "Repository not found"),
-    ("", "fatal: could not read Username for 'https://github.com': terminal prompts disabled\n",
-     "it has no AI Manager key", "could not read Username"),
-    ("", "fatal: Authentication failed for 'https://github.com/x.git/'\n", "it has no AI Manager key",
-     "Authentication failed"),
-    (KEY, DENIED, "the AI Manager key does not work", "Permission denied (publickey)"),
-    (KEY, NO_KEY_SAYS, "the AI Manager key does not work", "Repository not found")])
-def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path, service, github, key, says, wrong,
+NO_KEY_OPENS = "The app downloads AI Manager with your **AI Manager key**, and there is none yet."
+REFUSED_OPENS = "Your **AI Manager key** does not work. A character of it is wrong, or it is no longer valid."
+
+
+@pytest.mark.parametrize("key, says, opening, reason", [
+    ("", NO_KEY_SAYS, NO_KEY_OPENS, "Repository not found"),
+    ("", "fatal: could not read Username for 'https://github.com': terminal prompts disabled\n", NO_KEY_OPENS,
+     "could not read Username"),
+    ("", "fatal: Authentication failed for 'https://github.com/x.git/'\n", NO_KEY_OPENS, "Authentication failed"),
+    (KEY, DENIED, REFUSED_OPENS, "Permission denied (publickey)"),
+    (KEY, NO_KEY_SAYS, REFUSED_OPENS, "Repository not found")])
+def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path, service, github, key, says, opening,
                                                                       reason):
     boot = refused_boot(tmp_path, service, github, key, says + ADDS)
     boot.retry_for = 60  # an answer is not tried again
@@ -536,26 +559,84 @@ def test_a_new_install_that_github_refuses_does_not_start_and_says_why(tmp_path,
     assert len(github.calls()) == 1
     assert not boot.checkout.exists() and not (boot.app / ".ai-manager.new").exists()
     log = "\n".join(boot.lines)
-    for words in (f"AI Manager does not start: {wrong}.", "1. Open Settings > Apps > AI Manager.",
-                  "On the Configuration tab", aim_boot.ABOUT_KEY, reason):
+    for words in ("AI Manager did not start", opening.replace("**", ""), "1. Open the Configuration tab of AI Manager.",
+                  aim_boot.ABOUT_KEY, reason):
         assert words in " ".join(log.split()), words
     assert [line for line in boot.lines if line.startswith("git: ")] == [f"git: {says.strip()}"]
     notice, = told(boot)
     assert notice["notification_id"] == "ai_manager_service_key" and notice["title"] == "AI Manager did not start"
-    assert f"AI Manager does not start: {wrong}." in notice["message"]
-    assert "1. Open [AI Manager in Settings, Apps](/config/app/abc_ai_manager/info)." in notice["message"]
-    assert f"[About the key]({aim_boot.ABOUT_KEY})" in notice["message"]
+    assert notice["message"].startswith(opening + "\n\n1. Open the [Configuration tab of AI Manager]"
+                                        "(/config/app/abc_ai_manager/config).\n")
     assert KEY[4:12] not in log + notice["message"]
 
 
-@pytest.mark.parametrize("key", ["aim_short", "the wrong field " + "x" * 40])
-def test_a_text_that_is_no_key_is_refused_without_asking_github(tmp_path, service, github, key):
+HOW = f"[How to get a key]({aim_boot.ABOUT_KEY})"
+CONFIGURATION = "1. Open the [Configuration tab of AI Manager](/config/app/x_ai/config)."
+AGAIN = "2. Clear **AI Manager key**, copy your key again, the whole line, paste it and press **Save**."
+START = "3. On the **Info** tab, press **Start**. The first start takes about ten minutes."
+PASTE = "2. Paste your key into **AI Manager key**, the whole line from aim_ on, and press **Save**."
+SHAPE = ("What is in **AI Manager key** is not a whole key. A key is one line that starts with aim_ and has 47 "
+         "characters.")
+STAYS = "AI Manager itself stays at this version: no fixes, nothing new."
+RESTART = "3. Press **Restart** when no agent is working. AI Manager then updates itself again."
+
+
+@pytest.mark.parametrize("why, key, words", [
+    ("no key", "", [NO_KEY_OPENS, "", CONFIGURATION, PASTE, START, "", HOW]),
+    ("wrong shape", "aim_" + "x" * 27, [SHAPE + " This one has 31.", "", CONFIGURATION, AGAIN, START]),
+    ("wrong shape", "aim_" + "x" * 44, [SHAPE + " This one has 48.", "", CONFIGURATION, AGAIN, START]),
+    ("wrong shape", "ghp_" + "x" * 36, [SHAPE + " This one starts differently: a GitHub token goes into the field "
+                                        "below it.", "", CONFIGURATION, AGAIN, START]),
+    ("wrong shape", "aim_" + "x" * 42 + "=", [SHAPE, "", CONFIGURATION, AGAIN, START]),
+    ("refused", KEY, [REFUSED_OPENS, "", CONFIGURATION, AGAIN, START, "",
+                      "If it still does not work, you need a new one. " + HOW]),
+    ("not reached", "", ["The first start downloads AI Manager from GitHub, and GitHub did not answer.", "",
+                         "1. Check this machine's internet connection.",
+                         "2. On the [Info tab of AI Manager](/config/app/x_ai/info), press **Start**."]),
+    ("both", "", ["AI Manager needs two things before its first start: your **AI Manager key**, and **Protection "
+                  "mode** off.", "", CONFIGURATION, PASTE,
+                  "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.", "4. Press **Start**.",
+                  "", HOW]),
+    ("updates no key", "", ["AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
+                            "Everything keeps working and your AI tools still update, but " + STAYS, "", CONFIGURATION,
+                            "2. Paste your key into **AI Manager key** and press **Save**.", RESTART, "", HOW]),
+    ("updates refused", "", ["The **AI Manager key** of this install does not work any more, so " + STAYS +
+                             " Everything keeps working and your AI tools still update.", "", CONFIGURATION,
+                             "2. Clear **AI Manager key**, paste your new key and press **Save**.", RESTART, "", HOW])])
+def test_the_words_of_each_message(why, key, words):
+    assert aim_boot.key_notification(why, "x_ai", key) == "\n".join(words)
+    bare = aim_boot.key_notification(why, "", key)
+    assert "/config/app" not in bare
+    assert bare == "\n".join(words).replace("[Configuration tab of AI Manager](/config/app/x_ai/config)",
+                                            "Configuration tab of AI Manager").replace(
+        "[Info tab of AI Manager](/config/app/x_ai/info)", "Info tab of AI Manager")
+    page = aim_boot.key_page(why, key)
+    lines = page.split("\n")
+    assert lines[0] == lines[-1] == "-" * 72 and lines[1] == "AI Manager did not start"
+    assert all(len(line) <= 72 for line in lines if line != aim_boot.ABOUT_KEY)
+    assert (aim_boot.ABOUT_KEY in lines) == (HOW in "\n".join(words))
+    assert "**" not in page and "[" not in page and "xxxxx" not in page
+    said = " ".join(page.split())
+    for part in words:
+        if part and HOW not in part:
+            plain = part.replace("**", "").replace("[Configuration tab of AI Manager](/config/app/x_ai/config)",
+                                                   "Configuration tab of AI Manager").replace(
+                "[Info tab of AI Manager](/config/app/x_ai/info)", "Info tab of AI Manager")
+            assert " ".join(plain.split()) in said, plain
+    assert aim_boot.ABOUT_KEY == ("https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md"
+                                  "#the-ai-manager-key")
+
+
+@pytest.mark.parametrize("key, says", [("aim_short", "This one has 9."), ("the wrong field " + "x" * 40,
+                                                                          "This one starts differently")])
+def test_a_text_that_is_no_key_is_refused_without_asking_github(tmp_path, service, github, key, says):
     boot = refused_boot(tmp_path, service, github, key, "")
     assert boot.run("tok") == 1
-    assert github.calls() == [] and not boot.checkout.exists() and not boot.key_folder.exists()
-    log = "\n".join(boot.lines)
-    assert "AI Manager does not start: the AI Manager key does not work." in log and key not in log
-    assert len(told(boot)) == 1
+    assert github.calls() == [] and not boot.checkout.exists() and list(boot.key_folder.iterdir()) == []
+    log = " ".join("\n".join(boot.lines).split())
+    assert "A key is one line that starts with aim_" in log and says in log and "".join(key.split()) not in log
+    notice, = told(boot)
+    assert says in notice["message"] and "".join(key.split()) not in notice["message"]
 
 
 @pytest.mark.parametrize("key", ["", KEY])
@@ -564,8 +645,8 @@ def test_a_new_install_that_cannot_reach_github_tries_again_then_does_not_start(
     assert boot.run("tok") == 1
     assert len(github.calls()) > 1
     log = " ".join("\n".join(boot.lines).split())
-    assert "AI Manager does not start: it cannot reach GitHub." in log and f"git: {UNREACHED.strip()}" in log
-    assert "Check that this machine has internet." in told(boot)[0]["message"]
+    assert "GitHub did not answer." in log and f"git: {UNREACHED.strip()}" in log
+    assert "Check this machine's internet connection." in told(boot)[0]["message"]
 
 
 def test_a_github_that_comes_back_in_time_is_enough(tmp_path, service, github, monkeypatch):
@@ -599,13 +680,80 @@ def test_a_checkout_that_works_starts_whatever_is_wrong_with_the_key(tmp_path, s
     boot = make_boot(tmp_path, service, rev="0" * 40)
     boot.service_ssh = boot.service_https = github.address
     github.answer(DENIED)
-    (boot.data / "options.json").write_text(json.dumps({"service_key": key}), encoding="utf-8")
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": key}), encoding="utf-8")
     monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
     monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
     fake_supervisor(boot, {}, {})
     assert boot.run("tok") == 0
     assert (tmp_path / "args").is_file() and head(boot.checkout) == first
-    assert not boot.problems and not any("does not start" in line for line in boot.lines)
+    assert not boot.problems and not any("did not start" in line for line in boot.lines)
+
+
+# AI Manager cannot update itself ------------------------------------------------------------------------------
+
+UPDATES = "ai_manager_updates_key"
+
+
+def behind_boot(tmp_path, service, github, key, says, core_fails=False):
+    """An install with a checkout that lacks the image's commit, as after being off while the key became needed."""
+    repo, first, second = service
+    old = make_boot(tmp_path, service)
+    old.app.mkdir(parents=True)
+    old.prepare_checkout()
+    third = commit(repo, 4, "third")
+    boot = make_boot(tmp_path, service, rev=third)
+    boot.third = third
+    boot.service_ssh = boot.service_https = github.address
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": key}), encoding="utf-8")
+    github.answer(says)
+    boot.asked = []
+
+    def call(path, token, post=None):
+        boot.asked.append((path, post))
+        if core_fails and path.startswith("/core/"):
+            raise OSError("Home Assistant is starting")
+        return {"slug": "x_ai"}
+
+    boot.supervisor = call
+    boot.app_boot = lambda _payload: boot.asked.append(("app boot", None))
+    return boot
+
+
+def about_updates(boot):
+    return [(path.rsplit("/", 1)[-1], post) for path, post in boot.asked
+            if post and post.get("notification_id") == UPDATES]
+
+
+@pytest.mark.parametrize("key, why", [("", "updates no key"), (KEY, "updates refused"), ("aim_short", "updates refused")])
+def test_a_refused_fetch_says_that_ai_manager_cannot_update_itself(tmp_path, service, github, key, why):
+    boot = behind_boot(tmp_path, service, github, key, DENIED)
+    assert boot.run("tok") == 0 and ("app boot", None) in boot.asked
+    assert about_updates(boot) == [("create", {"notification_id": UPDATES, "title": "AI Manager can't update itself",
+                                              "message": aim_boot.key_notification(why, "x_ai")})]
+
+
+def test_the_start_does_not_wait_for_home_assistant_to_hear_of_updates(tmp_path, service, github):
+    boot = behind_boot(tmp_path, service, github, "", DENIED, core_fails=True)
+    boot.notice_every, boot.notice_for = 0.01, 0.2  # a start that waited would ask many times
+    assert boot.run("tok") == 0 and ("app boot", None) in boot.asked
+    assert len(about_updates(boot)) == 1
+    assert any("could not be told" in line for line in boot.lines)
+
+
+def test_a_commit_that_could_be_fetched_takes_that_notification_back(tmp_path, service, github):
+    boot = behind_boot(tmp_path, service, github, KEY, "")
+    assert boot.run("tok") == 0 and head(boot.checkout) == boot.third
+    assert about_updates(boot) == [("dismiss", {"notification_id": UPDATES})]
+
+
+@pytest.mark.parametrize("says", [UNREACHED, ""])
+def test_no_other_start_says_anything_about_updates(tmp_path, service, github, says):
+    """The network is down, or the checkout has the image's commit already."""
+    boot = behind_boot(tmp_path, service, github, KEY, says)
+    if not says:
+        boot.service_commit.write_text(service[2] + "\n", encoding="utf-8")
+    assert boot.run("tok") == 0
+    assert about_updates(boot) == []
 
 
 # the shell's files and the certificate -------------------------------------------------------------------------
@@ -907,6 +1055,7 @@ def closed_boot(tmp_path, service, info=None, core_fails=0):
     boot.supervisor = call
     boot.prepare_checkout = lambda: pytest.fail("the boot went on")
     boot.app_boot = lambda _payload: pytest.fail("`app boot` ran")
+    boot.usable_checkout = lambda: True
     return boot
 
 
@@ -962,6 +1111,37 @@ def test_telling_home_assistant_is_given_up_after_its_time(tmp_path, service):
     # the reason is in the log before the waiting starts
     assert "Protection mode is on" in boot.lines[0]
     assert aim_boot.Boot().notice_every == 10 and aim_boot.Boot().notice_for == 600
+
+
+def never_started(tmp_path, service, key):
+    boot = closed_boot(tmp_path, service)
+    del boot.usable_checkout
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": key}), encoding="utf-8")
+    return boot
+
+
+@pytest.mark.parametrize("key", ["", "aim_short", "ghp_" + "a" * 36])
+def test_a_new_install_with_protection_mode_on_and_no_key_hears_of_both_at_once(tmp_path, service, key):
+    boot = never_started(tmp_path, service, key)
+    assert boot.run("tok") == 1
+    assert [p.name for p in boot.data.iterdir()] == ["options.json"]  # read, and nothing written
+    notice, = told(boot)
+    assert notice["notification_id"] == "ai_manager_protection_mode" and notice["title"] == "AI Manager did not start"
+    assert notice["message"] == aim_boot.key_notification("both", "abc_ai_manager")
+    assert "\n".join(boot.lines) == aim_boot.key_page("both")
+
+
+@pytest.mark.parametrize("key, installed", [(KEY, False), (f"{KEY[:9]}\n{KEY[9:]}", False), ("", True),
+                                            ("aim_short", True)])
+def test_with_a_key_or_a_checkout_protection_mode_is_said_alone(tmp_path, service, key, installed):
+    if installed:
+        earlier = make_boot(tmp_path, service)
+        earlier.app.mkdir(parents=True)
+        earlier.prepare_checkout()
+    boot = never_started(tmp_path, service, key)
+    assert boot.run("tok") == 1
+    assert boot.lines == [aim_boot.REFUSAL]
+    assert told(boot)[0]["message"] == aim_boot.notice("abc_ai_manager")
 
 
 def test_without_a_token_nobody_is_called(tmp_path, service):

@@ -122,20 +122,29 @@ def test_the_app_takes_standard_input_and_says_so():
 
 
 def test_the_options_are_the_ones_the_engine_reads():
-    assert CONFIG["options"] == {"service_key": "", "log_level": "info"}
-    assert CONFIG["schema"] == {"service_key": "password", "github_token": "password",
+    assert CONFIG["options"] == {"ai_manager_key": "", "log_level": "info"}
+    # "password?": neither hidden among the optional fields nor in the way of a start
+    assert CONFIG["schema"] == {"ai_manager_key": "password?", "github_token": "password",
                                 "log_level": "list(debug|info|warning|error)"}
 
 
-def test_the_ai_manager_key_is_the_first_field():
+@pytest.mark.parametrize("language, name, words", [
+    ("en", "AI Manager key",
+     "The key you were sent for AI Manager: one line that starts with aim_. The app downloads AI Manager and its "
+     "updates with it, so a new install does not start without it. It gives no access to your GitHub account or to your "
+     "Home Assistant. It was made for you, so keep it to yourself. No key yet? The Documentation tab says how to get "
+     "one."),
+    ("pt-BR", "Chave do AI Manager (AI Manager key)",
+     "A chave que você recebeu para o AI Manager: uma linha que começa com aim_. O app baixa o AI Manager e as "
+     "atualizações com ela, então uma instalação nova não inicia sem ela. Ela não dá acesso à sua conta do GitHub nem "
+     "ao seu Home Assistant. Foi feita para você, então não a compartilhe. Ainda não tem uma chave? A aba Documentação "
+     "diz como conseguir uma.")])
+def test_the_ai_manager_key_is_the_first_field(language, name, words):
     """Home Assistant shows the fields in the order of the schema."""
-    assert list(CONFIG["schema"])[0] == "service_key" and list(CONFIG["options"])[0] == "service_key"
-    for language, name in (("en", "AI Manager key"), ("pt-BR", "Chave do AI Manager")):
-        translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
-        field = translations["configuration"]["service_key"]
-        assert list(translations["configuration"])[0] == "service_key" and field["name"] == name
-        assert "aim_" in field["description"] and "43" in field["description"]
-        assert "https://github.com/Vecchete/ha-ai-manager#the-ai-manager-key" in field["description"]
+    assert list(CONFIG["schema"])[0] == "ai_manager_key" and list(CONFIG["options"])[0] == "ai_manager_key"
+    translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
+    assert list(translations["configuration"])[0] == "ai_manager_key"
+    assert translations["configuration"]["ai_manager_key"] == {"name": name, "description": words}
 
 
 # Ports of the engine's definitions that never reach the LAN, so the Network section leaves them out: GenieACS's

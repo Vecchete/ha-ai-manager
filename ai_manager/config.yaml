@@ -132,9 +132,9 @@ backup_exclude:
   - "home/.local/share/ai-manager/gopath/**"
   - "home/.local/share/ai-manager/lsp/**"
 options:
-  service_key: ""
+  ai_manager_key: ""
   log_level: info
 schema:
-  service_key: password
+  ai_manager_key: password?
   github_token: password
   log_level: list(debug|info|warning|error)

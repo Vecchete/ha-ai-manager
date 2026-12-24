@@ -49,7 +49,7 @@ logged() { docker logs "$1" 2>&1 | grep -qF "$2"; }
 # Saves the key $1 in the app's options on the volume $2, as Home Assistant does. It goes in through standard input, so
 # that no command line holds it.
 key_option() {
-    SERVICE_KEY=$1 python3 -c 'import json, os; print(json.dumps({"service_key": os.environ["SERVICE_KEY"]}))' |
+    SERVICE_KEY=$1 python3 -c 'import json, os; print(json.dumps({"ai_manager_key": os.environ["SERVICE_KEY"]}))' |
         docker run --rm -i -v "$2:/data" --entrypoint sh "$image" -c 'cat >/data/options.json'
 }
 inside() { docker exec "$name" "$@"; }
@@ -82,7 +82,7 @@ status=0
 timeout 300 docker run --name "$name-wrong" -v "$name-wrong-data:/data" -v /var/run/docker.sock:/run/docker.sock \
     "$image" >/dev/null 2>&1 || status=$?
 [ "$status" -eq 1 ] || fail "with a wrong key it ended with $status, not 1"
-logged "$name-wrong" "AI Manager does not start: the AI Manager key does not work." || fail "the log does not say why"
+logged "$name-wrong" "Your AI Manager key does not work." || fail "the log does not say why"
 docker run --rm -v "$name-wrong-data:/data" --entrypoint test "$image" ! -e /data/app/ai-manager ||
     fail "a refused key left a checkout"
 
