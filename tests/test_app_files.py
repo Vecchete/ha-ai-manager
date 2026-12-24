@@ -55,10 +55,10 @@ def test_the_system_is_closed_until_a_person_opens_it():
         assert right not in CONFIG, right
     docs = (APP / "DOCS.md").read_text(encoding="utf-8")
     section = docs.split("## Root access: the system's shell\n")[1].split("\n## ")[0]
-    # The way in, the way back and the screens' own words
-    for words in ("**Settings > Apps > AI Manager**", "Turn **Protection mode** off", "turn **Protection mode** on",
+    # The way in, that there is no way back with the app running, and the screens' own words
+    for words in ("turning **Protection mode** off", "no way to keep AI Manager and close the system to it",
                   "\"Protection mode disabled!\"", "skills/home-assistant-os/scripts/host_shell.py status"):
-        assert words in section, words
+        assert words in " ".join(section.split()), words
 
 
 def test_the_documentation_names_the_folders_as_they_are_mounted():

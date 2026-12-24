@@ -48,11 +48,12 @@ keep a Home Assistant backup somewhere else, before you install.
 
 To take something back after the installation:
 
-- **The operating system**: turn **Protection mode** on again. See **Root access**.
-- **The two network ports** that are open: close them, if you don't use them. See **The ports**.
+- **The open network ports**: close the ones you don't use. See **The ports**.
 - **Automations that act**: choose **Only look** on the page **Automations**.
 - **Remote control**: sign the agents in with an API key. See **Agents and accounts**.
 - **Your other code on GitHub**: use a separate free account for AI Manager.
+
+The operating system is not on this list, because AI Manager does not run without it.
 
 The full list of what the app can reach is under **What the app can reach**.
 
@@ -82,9 +83,9 @@ them.
    `https://github.com/Vecchete/ha-ai-manager`.
 2. Install **AI Manager** from the app store. The next four steps are on its page.
 3. Make a GitHub token, as the next section says, and paste it into the **Configuration** tab. Press **Save**.
-4. On the **Info** tab, under **Controls**, turn **Protection mode** off. This gives the agents the operating system
-   under Home Assistant. It needs no SSH. Home Assistant now says "Protection mode disabled!" on this page, and that is
-   how it has to be. **Root access** says what it means.
+4. On the **Info** tab, under **Controls**, turn **Protection mode** off. AI Manager does not start while it is on.
+   This gives the agents the operating system under Home Assistant. It needs no SSH. Home Assistant now says
+   "Protection mode disabled!" on this page, and that is how it has to be. **Root access** says what it means.
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
 6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
    over: the message about setting up is gone.
@@ -131,8 +132,6 @@ app can read it.
 2. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
    into it. Open **Admin**, then **Resources**. If you do not see it there, press **Make it now**.
 3. **Say hello.** Open **Terminal** and run `claude`, `codex` or `agy`. Ask one of the five things above.
-4. **Check step 4 of the installation.** Ask the agent: "Can you reach the system's shell?" If it says no, see **Root
-   access**.
 
 The app's screen has two tabs:
 
@@ -218,9 +217,10 @@ Search, Google Maps, Microsoft 365 or Spotify, wait until you add yours.
 
 **GenieACS** manages routers and access points that speak TR-069. It only matters if you manage such devices with
 it. It runs by itself wherever the processor allows it: a PC or virtual machine with AVX, not a Raspberry Pi. Where it
-cannot run, AI Manager says why. Its web page asks for `admin` / `admin` until you change it, and its ports are closed
-until you open them. It takes a few hundred megabytes of memory. If you don't use it, open **About** and turn it off
-under **Features**. It stays off until you turn it on again, and its devices and settings are kept.
+cannot run, AI Manager says why. Its web page asks for `admin` / `admin` until you change it, and its ports are open
+on your home network: see **The ports**. It takes a few hundred megabytes of memory. If you don't use it, open
+**About** and turn it off under **Features**. It stays off until you turn it on again, and its devices and settings
+are kept.
 
 Your own instructions for the agents go in `my-house`.
 
@@ -259,21 +259,37 @@ somebody. It needs version 0.8.0 of the app or newer.
 
 ## The ports
 
-Home Assistant reaches the page and the terminal with your login. **Two ports are also open on your home network after
-an install, and neither asks for a password.** Anyone on your network can use them, a guest or a cheap gadget included.
+Home Assistant reaches the page and the terminal with your login. **An install also opens 20 ports on your home network,
+and they ask for no password.** Anyone on your network can use them, a guest or a cheap gadget included. Through some of
+them they can do everything your agents can: change your Home Assistant, read your saved keys and reach the machine
+itself. So let only people and devices you trust into your network.
 
-- **The admin page**, on port 8765: `https://<your Home Assistant>:8765/`. Somebody there can read your saved keys and
-  change what your agents do. The app makes its own certificate, so the browser asks once whether to trust it. The
-  terminal is never on this port.
-- **Yep Anywhere**, on port 3401: your agents' sessions in a browser or on a phone. Somebody there can use your agents,
-  and through them change anything in your Home Assistant. Its link in the sidebar opens it. To do without it, open
-  **About** and turn it off under **Features**: that also frees the memory it takes.
+| Port | What it is | What somebody there could do |
+|---|---|---|
+| 8765 | The admin page, `https://<your Home Assistant>:8765/` | Read your saved keys and change what your agents do |
+| 3401 | Yep Anywhere: your agents' sessions in a browser or on a phone | Use your agents, for everything they can do |
+| 8380 | The tool for Home Assistant | Change anything in your Home Assistant |
+| 8170, 8370 | Memory Bank and Basic Memory, the agents' notes | Read and change the notes |
+| 8898, 8899 | Microsoft 365 and Spotify | Once you are signed in: read your mail, send mail as you, use your music account |
+| 8110, 8120, 8180, 8220 | Crawl4AI, Fetch, DuckDuckGo and the Playwright browser | Open web pages through your machine, and with the browser run programs in the app |
+| 8090, 8190, 8270, 8390 | Brave Search, Kindly Web Search, Crawlbase and Google Maps | Use up your keys. Kindly Web Search opens web pages through your machine too |
+| 8160, 8320 | Sequential Thinking and ECharts | Nothing with your data |
+| 3000, 7547, 7567 | GenieACS: its web page, the address your routers report to, and its files | Manage your routers. The web page's sign-in is `admin` / `admin` until you change it |
+
+The app makes its own certificate for 8765, 3401 and 3000, so the browser asks once whether to trust it. The terminal is
+never on a port.
+
+A tool that waits for a key, or that you turned off, does not answer on its port.
+
+**What the ports are for**: agents on another computer in your house use the same tools through them. In Claude Code,
+for example, with `claude mcp add --transport http homeassistant http://<your Home Assistant>:8380/mcp`.
 
 **To close a port**, open **Settings > Apps > AI Manager**, go to the **Configuration** tab, and under **Network**
-clear the port's field. Save and restart the app.
+clear the port's field. Save and restart the app. Yep Anywhere can be turned off instead: open **About** and turn it off
+under **Features**, which also frees the memory it takes.
 
-The MCP servers and GenieACS each have a port of their own. Those are closed until you set one, under **Show disabled
-ports**. They ask for no password either.
+The other ten tools have a port too, which is closed until you set one under **Show disabled ports**. They ask for no
+password either. An install from before version 0.9.0 keeps the ports it had, and you open more of them there.
 
 Never forward any of these ports from your router to the internet.
 
@@ -350,25 +366,23 @@ installation gives them the system, by turning **Protection mode** off. It needs
 what Home Assistant cannot do for them: seeing and clearing what Docker keeps, restarting a service of the system,
 adding a kernel module or a udev rule, or reading temperatures.
 
+AI Manager **does not start while Protection mode is on**: it stops, and says so in its log and in a notification.
+
 To check it, ask an agent whether it can reach the system's shell, or run this in the terminal:
 
 ```sh
 python3 ~/.claude/skills/home-assistant-os/scripts/host_shell.py status
 ```
 
-The answer has to be "open". If it is "not open", do step 4 now:
-
-1. In Home Assistant, open **Settings > Apps > AI Manager**. The switch is on the **Info** tab, under **Controls**.
-2. Turn **Protection mode** off.
-3. Press **Restart** in the same place. This ends the sessions that run in the app.
+The answer has to be "open".
 
 What it means:
 
 - **It is root on the machine that runs your house.** An agent can then read every file on it, stop Home Assistant or
   erase the disk. Their instructions tell the agents to ask you before they change something there. That is an
   instruction, not a lock. Keep a backup somewhere else.
-- **Whoever can talk to your agents has it too.** That includes anyone on your network while the port of Yep
-  Anywhere is open.
+- **Whoever can talk to your agents has it too.** That includes anyone on your network, through the open ports. See
+  **The ports**.
 - **Only a person can turn the switch.** Home Assistant refuses an app that tries to turn its own.
 - **Home Assistant warns about it.** While the switch is off, the app's page says "Protection mode disabled!". The
   app's security rating is 1, the lowest, even while the switch is on, because the app is able to ask for this.
@@ -377,40 +391,7 @@ How it works: with Protection mode off, Home Assistant gives the app access to D
 starts a small container that steps into the system, runs the command and is gone again. It makes no key and no
 password. An update of the app leaves the switch as you set it.
 
-**To take it back**, turn **Protection mode** on and restart the app. Nothing stays behind on the system. The agents
-still look after Home Assistant, its apps, backups and updates, and Home Assistant itself lets them set the machine's
-network address, Wi-Fi, clock and network shares, read the system's log and restart the machine. For the rest they
-tell you that step 4 is missing.
-
-### With an SSH key instead
-
-If Protection mode has to stay on, the agents can also come in over SSH, once you put their key on the system. This
-gives them the same power. It needs a USB stick, and it opens port 22222 on your home network for whoever has the key.
-The switch is the easier way.
-
-The SSH server meant here is the one of Home Assistant OS itself. The **Terminal & SSH** app is something else: signing
-in there doesn't reach the system.
-
-1. In AI Manager, open **Admin**, then **Agent**, and press **Copy key** under **SSH key**. If there is no key yet,
-   press **Make key** first.
-2. Format a USB stick as FAT32 or exFAT and name it `CONFIG`, in capitals.
-3. Make a plain text file on it, named `authorized_keys` without an ending such as `.txt`, and paste the key into it.
-   The stick replaces every key the system has. If you put one there before, add it on a line of its own.
-4. Put the stick into the machine that runs Home Assistant and restart the machine: open **Settings > System**, press
-   the power button at the top, then **More options** and **Reboot system**. With the **Terminal & SSH** app you can
-   run `ha os import` there instead.
-5. Take the stick out and check as above. The answer is now "open, through SSH". There is nothing to set in AI Manager:
-   it takes whichever way is open.
-
-Some machines try to start from the stick and don't come back. Then take it out, start the machine, put the stick in
-again and use `ha os import`.
-
-To take it back, do the same with a stick named `CONFIG` that has no `authorized_keys` on it. The system then forgets
-every key and closes the port.
-
-The agents' key is part of the app's data, so Home Assistant's backups of the app hold it too. Home Assistant's own
-description of this way is on
-[its pages for developers](https://contributors.home-assistant.io/os/operating-system/debugging/).
+There is no way to keep AI Manager and close the system to it.
 
 ## Stopping and removing
 
@@ -431,7 +412,9 @@ What stays, for you to remove if you want:
   **Settings > Developer settings**
 - what the agents changed in Home Assistant, such as automations and dashboards
 - the folder `www/ai-manager` in Home Assistant's configuration, with one small file for the app's screen
-- the agents' key on the operating system, if you put it there. **Root access** says how to take it back
+- the agents' SSH key on the operating system, if you put it there for an older version.
+  [Home Assistant's page](https://contributors.home-assistant.io/os/operating-system/debugging/#turn-it-off-again) says
+  how to take it off
 - Home Assistant backups that include the app
 - the sign-ins and connected apps in your accounts at the makers
 
@@ -440,15 +423,21 @@ What stays, for you to remove if you want:
 - **The machine runs short of memory**: turn heavy tools off on the **MCP** page, such as the browsers and reading
   text in pictures.
 - **The install stops with "An unknown error occurred"**: the download was cut off. Press **Install** again.
-- **The app does not start**: the GitHub token is missing. Paste it into **Configuration**.
+- **The app does not start**: the GitHub token is missing. Home Assistant itself refuses to start it and asks for
+  that option. Paste the token into **Configuration**.
+- **The app stops right after its start**, or after an update to version 0.9.0: Protection mode is on. Turn it off on
+  the **Info** tab, under **Controls**, and press **Start**. The app's log says so.
+- **The app does not start and Home Assistant names a port**: another app uses that port. Open **Settings > System >
+  Repairs** and choose **Clear port configuration**, which starts AI Manager without it. Or give the port another
+  number under **Network**, and press **Start**.
+- **Start ends with "An unknown error occurred"**: press it once more. It is mostly a port in use too, and then Home
+  Assistant names it.
 - **A tool stays on Starting**: its install has not finished, or failed. Its **i** shows the message and the log.
 - **A tool waits for a key**: its key button says which one and where to get it.
 - **My house needs a look**: the **Resources** page says what is wrong.
 - **An agent can't find a tool**: start a new session. Agents read their tools when they start.
 - **A skill shows "Not pulled"**: it has changes of its own. Save and push them from the terminal.
 - **The admin port does not answer**: check that the port is set under **Network** and that you restarted the app.
-- **An agent says the system's shell is closed**: step 4 of the installation is missing, or the app was not restarted
-  after it. See **Root access**.
 
 The app's **Log** tab shows what it does. To report a problem, open an issue at
 `https://github.com/Vecchete/ha-ai-manager/issues`.

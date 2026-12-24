@@ -17,9 +17,9 @@ what it knows about your house in a private repository, `my-house`, on your GitH
 - A paid plan or an API key of Claude, ChatGPT or Google.
 
 **Before you install, know this.** The agents can do everything an administrator can, and everything on the machine
-itself, without asking first: turning **Protection mode** off for this app is a step of the installation. What they
-read while they work goes to the maker of the agent. Two ports are open on your home network without a password, and
-you can close them. AI Manager costs nothing, the maker charges what it charges.
+itself, without asking first: turning **Protection mode** off for this app is a step of the installation, and the app
+does not start without it. What they read while they work goes to the maker of the agent. 20 ports are open on your home
+network without a password, and you can close them. AI Manager costs nothing, the maker charges what it charges.
 
 The installation has **eight steps**, and only you can do them. The **Documentation** tab has them, with what the app
 may do and how to remove it.

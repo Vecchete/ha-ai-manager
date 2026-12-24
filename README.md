@@ -31,18 +31,19 @@ AI Manager costs nothing. The maker of the agent charges what it charges.
 
 The agents can do **everything an administrator can, and everything on the machine itself, without asking first**. The
 installation gives them the operating system under Home Assistant, as root, by turning **Protection mode** off. Keep a
-Home Assistant backup somewhere else. [The documentation](ai_manager/DOCS.md#what-it-may-do-in-your-house) says how to
-take each of these back.
+Home Assistant backup somewhere else. [The documentation](ai_manager/DOCS.md#what-it-may-do-in-your-house) says what
+you can take back afterwards. The operating system is not part of that: AI Manager does not run without it.
 
 **Remote control** starts by itself after you sign an agent in: you can reach your agents from the maker's own app,
 the sessions go through that maker's servers, and anybody who can get into your account there reaches them. An account
 signed in with an API key never has it. **GenieACS**, which only matters if you manage routers or access points with
 it, also runs by itself where the processor allows it, until you turn it off on the page **About** under **Features**.
 
-**Two ports are open on your home network, without a password.** Anyone on your network can use the admin page (port
-8765), read your saved keys and change what your agents do. Anyone can use your agents in Yep Anywhere (port 3401) and
-through them change anything in your Home Assistant. To close one, clear it under **Network** in the app's
-**Configuration** tab, save and restart the app.
+**20 ports are open on your home network, without a password.** Anyone on your network can use the admin page (port
+8765), read your saved keys and change what your agents do. They can use your agents in Yep Anywhere (port 3401) and 15
+of the agents' tools, and through them change anything in your Home Assistant and on the machine.
+[The documentation](ai_manager/DOCS.md#the-ports) lists every port. To close one, clear it under **Network** in the
+app's **Configuration** tab, save and restart the app.
 
 What you type and what the agent reads while it works goes to the maker of the agent. Your private repository goes to
 GitHub. [The documentation](ai_manager/DOCS.md#what-leaves-your-house) lists all of it.
@@ -63,8 +64,8 @@ Do all eight steps, in this order. None is optional.
    [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
    the agents' SSH key.
-4. On the **Info** tab, turn **Protection mode** off. This gives the agents the operating system under Home Assistant.
-   It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
+4. On the **Info** tab, turn **Protection mode** off. AI Manager does not start while it is on. This gives the agents
+   the operating system under Home Assistant. It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
 6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
    over.

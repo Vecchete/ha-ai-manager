@@ -99,15 +99,43 @@ def test_what_protection_mode_off_gives_is_said_before_the_steps(name):
         assert "as root" in before and "backup somewhere else" in before
 
 
-def test_the_way_with_an_ssh_key_is_complete():
-    """The words of Home Assistant 2026.12's screens and of its operating system, followed on a real machine."""
-    root = section("Root access: the system's shell")
-    assert root.index("**Protection mode** off") < root.index("### With an SSH key instead"), "the easier way comes first"
-    said = " ".join(root.split("### With an SSH key instead")[1].split())
-    for words in ("**Copy key** under **SSH key**", "**Make key** first", "`CONFIG`, in capitals", "`authorized_keys`",
-                  "replaces every key", "**More options** and **Reboot system**", "`ha os import`", "port 22222",
-                  "Take the stick out", "To take it back", "has no `authorized_keys`"):
-        assert words in said, words
+def test_the_refusal_is_said_in_step_4_and_under_problems():
+    for text in (PAGES["README.md"].split("\n## Install\n")[1], section("Install")):
+        step = " ".join(re.search(r"(?ms)^4\. (.+?)(?=^\S)", text).group(1).split())
+        assert "AI Manager does not start while it is on." in step
+    problems = " ".join(section("Problems").split())
+    for words in ("**The app stops right after its start**, or after an update to version 0.9.0: Protection mode is on",
+                  "**Info** tab",
+                  "**Controls**", "Home Assistant names a port**", "Home Assistant itself refuses to start it"):
+        assert words in problems, words
+    root = " ".join(section("Root access: the system's shell").split())
+    assert "**does not start while Protection mode is on**" in root and "in a notification" in root
+    assert "does not start without it" in " ".join(PAGES["ai_manager/README.md"].split())
+
+
+@pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
+def test_nothing_says_the_system_can_be_closed_again_or_that_two_ports_are_open(name):
+    said = " ".join(PAGES[name].split())
+    assert not re.search(r"(?i)protection mode\*\* on|turn protection mode on|to take it back|with an ssh key|port 22222|"
+                         r"two (network )?ports|stays closed|ports are closed|system's shell is closed", said)
+
+
+def test_the_number_of_open_ports_is_the_one_of_config_yaml():
+    config = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
+    count = sum(host is not None for host in config["ports"].values())
+    for name in ("README.md", "ai_manager/README.md", "ai_manager/DOCS.md"):
+        assert re.findall(r"(\d+) ports", PAGES[name]) == [str(count)], name
+
+
+def test_every_open_port_stands_in_the_table_of_the_ports():
+    config = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
+    cells = re.findall(r"(?m)^\| ([\d, ]+) \|", section("The ports"))
+    listed = [int(port) for cell in cells for port in cell.split(",")]
+    assert sorted(listed) == sorted(host for host in config["ports"].values() if host is not None)
+    rows = {line.split("|")[1].strip(): line for line in section("The ports").splitlines() if line.startswith("| ")}
+    assert "and with the browser run programs in the app" in rows["8110, 8120, 8180, 8220"]
+    assert "Kindly Web Search opens web pages through your machine too" in rows["8090, 8190, 8270, 8390"]
+    assert "Nothing with your data" in rows["8160, 8320"]
 
 
 @pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
@@ -116,6 +144,17 @@ def test_a_link_to_a_chapter_finds_it(name):
     there = {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in re.findall(r"^#+ (.+)$", DOCS, re.M)}
     for anchor in re.findall(r"\]\([^)\s]*DOCS\.md#([^)]+)\)", PAGES[name]):
         assert anchor in there, anchor
+
+
+def test_the_first_hour_does_not_check_what_the_app_cannot_start_without():
+    assert not re.search(r"(?i)step 4|system's shell|root access", section("The first hour"))
+
+
+def test_a_key_that_an_older_version_left_on_the_system_can_be_taken_off():
+    said = " ".join(section("Stopping and removing").split())
+    for words in ("SSH key on the operating system", "older version",
+                  "https://contributors.home-assistant.io/os/operating-system/debugging/#turn-it-off-again"):
+        assert words in said, words
 
 
 def test_the_token_says_what_it_makes_and_what_its_end_means():
@@ -127,8 +166,8 @@ def test_the_token_says_what_it_makes_and_what_its_end_means():
 @pytest.mark.parametrize("name, text", [("README.md", PAGES["README.md"]), ("DOCS", section("The ports"))])
 def test_the_open_ports_are_said_plainly(name, text):
     said = " ".join(text.split())
-    for words in ("without a password" if name == "README.md" else "neither asks for a password", "read your saved keys",
-                  "change anything in your Home Assistant", "8765", "3401", "Network", "restart the app"):
+    for words in ("without a password" if name == "README.md" else "they ask for no password", "read your saved keys",
+                  "hange anything in your Home Assistant", "8765", "3401", "Network", "estart the app"):
         assert words in said, words
 
 
