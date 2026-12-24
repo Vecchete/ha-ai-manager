@@ -58,13 +58,23 @@ answers() { inside curl -sk -o /dev/null --max-time 5 "$1"; }
 # The answer and, after it, its status hold these words.
 says() { [[ "$(inside curl -sk --max-time 5 -w ' status %{http_code}' "$1")" == *"$2"* ]]; }
 
+# A key of the right form that GitHub does not know.
+wrong=aim_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+# A start with Protection mode on, whose log has to hold the words $1.
+closed() {
+    local status=0
+    timeout 120 docker run --name "$name-closed" -v "$name-closed-data:/data" "$image" >/dev/null 2>&1 || status=$?
+    [ "$status" -eq 1 ] || fail "without Docker's socket it ended with $status, not 1"
+    logged "$name-closed" "$1" || fail "the log does not say: $1"
+    docker rm "$name-closed" >/dev/null
+}
+
 step "with Protection mode on it does not start, and leaves /data alone"
-status=0
-timeout 120 docker run --name "$name-closed" -v "$name-closed-data:/data" "$image" >/dev/null 2>&1 || status=$?
-[ "$status" -eq 1 ] || fail "without Docker's socket it ended with $status, not 1"
-logged "$name-closed" "AI Manager does not start: Protection mode is on." || fail "the log does not say why"
+closed "AI Manager needs two things before its first start"
 held=$(docker run --rm -v "$name-closed-data:/data" --entrypoint ls "$image" -A /data)
 [ -z "$held" ] || fail "a refused start left in /data: $held"
+key_option "$wrong" "$name-closed-data"
+closed "AI Manager does not start: Protection mode is on."
 
 step "what the image holds"
 named=$(docker run --rm --entrypoint cat "$image" /usr/lib/ai-manager/service.commit)
@@ -76,13 +86,12 @@ copies=$(docker run --rm --entrypoint find "$image" / -xdev \
 docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; chromium --version; nginx -v; tshark --version >/dev/null'
 
 step "with a key that GitHub does not know it does not start"
-wrong=aim_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
 key_option "$wrong" "$name-wrong-data"
 status=0
 timeout 300 docker run --name "$name-wrong" -v "$name-wrong-data:/data" -v /var/run/docker.sock:/run/docker.sock \
     "$image" >/dev/null 2>&1 || status=$?
 [ "$status" -eq 1 ] || fail "with a wrong key it ended with $status, not 1"
-logged "$name-wrong" "Your AI Manager key does not work." || fail "the log does not say why"
+logged "$name-wrong" "Your AI Manager key does not work." || fail "the log does not say that the key does not work"
 docker run --rm -v "$name-wrong-data:/data" --entrypoint test "$image" ! -e /data/app/ai-manager ||
     fail "a refused key left a checkout"
 

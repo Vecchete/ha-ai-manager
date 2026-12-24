@@ -10,6 +10,10 @@ import yaml
 
 from conftest import APP, ROOT
 
+BOOT = APP / "rootfs" / "usr" / "lib" / "ai-manager-boot"
+sys.path.insert(0, str(BOOT))
+import aim_boot  # noqa: E402
+
 FILES = {path.name: path.read_text(encoding="utf-8") for path in (ROOT / ".github" / "workflows").glob("*.yaml")}
 RELEASE = yaml.safe_load(FILES["release.yaml"])
 CONFIG = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
@@ -101,6 +105,21 @@ def test_the_workflows_get_a_git_over_ssh_from_the_key(tmp_path, key, code):
 
 def test_the_smoke_test_can_be_run():
     assert os.access(ROOT / "tests" / "smoke_image.sh", os.X_OK)
+
+
+def test_the_smoke_test_waits_for_sentences_the_app_writes():
+    """It runs only on GitHub, so a sentence changed in the app alone would stop a release. "update ended" is the
+    service's own."""
+    text = (ROOT / "tests" / "smoke_image.sh").read_text(encoding="utf-8")
+    awaited = re.findall(r'(?m)^(?:closed|(?:until_true \d+ )?logged "\$name(?:-\w+)?") "([^"]+)"', text)
+    assert len(awaited) == 6, awaited
+    pages = [aim_boot.REFUSAL, *(aim_boot.key_page(why, key) for why in ("both", *aim_boot.NO_SERVICE) for key in ("", "aim_"))]
+    # logged() reads the log line by line.
+    lines = [line for page in pages for line in page.splitlines()]
+    lines += (BOOT / "aim_stdin.py").read_text(encoding="utf-8").splitlines()
+    for words in awaited:
+        if not words.startswith("update ended (rc="):
+            assert any(words.removeprefix("[ai-manager ask] ") in line for line in lines), words
 
 
 def test_the_smoke_test_checks_what_the_image_holds_and_a_wrong_key():
