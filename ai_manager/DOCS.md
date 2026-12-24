@@ -41,8 +41,8 @@ Google Maps, have their own prices.
 **Everything an administrator can, and everything on the machine itself, without asking you first.** The agents run with
 full access. They can read and change your Home Assistant configuration, call any device, install, stop and update apps,
 open your backups and use your GitHub token on your GitHub account. They also delete files and whole folders without
-asking. The installation gives them the operating system under Home Assistant too, as root: they can read every file on
-the machine, restart it or erase it.
+asking, your configuration included, and nothing holds them back. The installation gives them the operating system under
+Home Assistant too, as root: they can read every file on the machine, restart it or erase it.
 
 Their instructions tell them to take care, and to ask before they do something risky. An instruction is not a lock. So
 keep a Home Assistant backup somewhere else, before you install.
