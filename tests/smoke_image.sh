@@ -197,7 +197,7 @@ admin() {
     done
     printf '%s' "$answer"
 }
-greets() { [[ $1 == *"Welcome to AI Manager"* || $1 == *"Add your AI account"* ]]; }
+greets() { [[ $1 == *"Setting up AI Manager"* || $1 == *"Add your AI account"* ]]; }
 welcome_shown() { greets "$(admin)"; }
 # A page of Admin's own, which answers and greets nobody.
 admin_open() {

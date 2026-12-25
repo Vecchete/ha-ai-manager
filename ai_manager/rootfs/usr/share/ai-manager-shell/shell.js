@@ -5,14 +5,15 @@
 // frame and a dot on the tab when it starts. "unseen": the frame loads before the tab is shown. The chat does not: Yep
 // Anywhere is a big page.
 const views = {
-  "tab-chat": { frame: "chat", src: "chat/", health: "chat/health" },
+  "tab-chat": { frame: "chat", src: "chat/", health: "chat/health", asks: true },
   "tab-admin": { frame: "admin", src: "admin/", health: "health", unseen: true, welcomes: true },
   "tab-terminal": { frame: "terminal", src: "terminal/" },
 };
 // What the line says, with the word of the tab in it: "starting" over an empty frame, "again" over a page that is open,
 // "stuck" when it should have started long ago.
 const words = {
-  starting: (name) => `${name} is starting. It opens here by itself. The first start takes about ten minutes.`,
+  starting: (name, first) =>
+    `${name} is starting. It opens here by itself.${first ? " The first start takes about ten minutes." : ""}`,
   again: (name) => `${name} is starting again. It goes on here by itself.`,
   stuck: (name) => `${name} does not start. In Settings > Apps > AI Manager, restart the app or read its log.`,
 };
@@ -82,10 +83,10 @@ history.replaceState({ tab: first.id }, "");
 show(first, false);
 
 // Puts the words of a state on a tab, or takes them away.
-function say(tab, state) {
+function say(tab, state, first) {
   const view = views[tab.id];
   const line = document.getElementById(tab.getAttribute("aria-controls")).querySelector(".notice");
-  const text = state ? words[state](tab.textContent.trim()) : "";
+  const text = state ? words[state](tab.textContent.trim(), first) : "";
   view.said = state;
   if (line.textContent !== text) line.textContent = text; // a screen reader hears each change once
   const dot = tab.querySelector(".dot");
@@ -129,7 +130,11 @@ async function missed(tab) {
   }
   // A page that is open rides out one missed answer.
   const open = document.getElementById(view.frame).getAttribute("src");
-  if (view.missed >= (open ? 2 : 1)) say(tab, open ? "again" : "starting");
+  if (view.missed < (open ? 2 : 1)) return;
+  if (open) return say(tab, "again");
+  // The ten minutes are the first setup's: left out only when AI Manager says, each time anew, that it is over. The
+  // Admin's own line asks nothing: what would answer is what is missing.
+  say(tab, "starting", !view.asks || (await busy())?.setup !== false);
 }
 
 async function check(tab) {

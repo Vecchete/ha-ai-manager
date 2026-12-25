@@ -243,6 +243,29 @@ def test_the_first_answer_of_a_start_says_so_over_an_empty_frame():
     assert up["waits"] == [30000, 30000]
 
 
+SHORT = "Chat is starting. It opens here by itself."
+
+
+@node
+@pytest.mark.parametrize("said, line", [({"setup": True}, STARTING), ({"setup": False}, SHORT),
+                                        ({"busy": False}, STARTING), (502, STARTING), (None, STARTING)])
+def test_the_ten_minutes_are_left_out_only_once_the_first_setup_is_over(said, line):
+    """An engine that does not know the word, or a page that does not answer, leaves the line whole."""
+    answers = {"health": 200, "chat/health": 503} | ({} if said is None else {"busy": said})
+    first, later = run(["tick", 3], answers=answers)
+    assert first["lines"]["chat"] == later["lines"]["chat"] == line and later["said"] == 1
+
+
+@node
+def test_each_drawing_of_the_line_asks_anew_and_an_open_page_asks_nothing():
+    seen = run(["tick", 1], ["answer", {"busy": {"setup": False}}], ["tick", 1], ["answer", {"chat/health": 200}],
+               ["tick", 1], ["answer", {"chat/health": 503}], ["tick", 2],
+               answers={"health": 200, "chat/health": 503, "busy": {"setup": True}})
+    during, over, up, again = seen[1], seen[3], seen[5], seen[7]
+    assert during["lines"]["chat"] == STARTING and over["lines"]["chat"] == SHORT and over["said"] == 2
+    assert again["lines"]["chat"] == AGAIN and again["busy"] == up["busy"]
+
+
 @node
 @pytest.mark.parametrize("status", [502, 503, 504])
 def test_an_open_page_rides_out_one_missed_answer_and_tells_from_the_second(status):
@@ -274,7 +297,7 @@ def stuck(busy, more=()):
 @pytest.mark.parametrize("busy", [False, None])
 def test_after_fifteen_minutes_it_says_that_it_does_not_start(busy):
     _, before, at, later, _, up = stuck(busy, [["tick", 200], ["answer", {"chat/health": 200}], ["tick", 1]])
-    asked = before["busy"]  # for the welcome, at the start
+    asked = before["busy"]  # for the welcome at the start, and for the words of the line
     assert before["lines"]["chat"] == STARTING
     assert at["lines"]["chat"] == STUCK and at["dots"]["chat"] == "does not start bad" and at["busy"] == asked + 1
     # The questions go on, "busy" is not asked again, and an ok ends it.
@@ -286,11 +309,11 @@ def test_after_fifteen_minutes_it_says_that_it_does_not_start(busy):
 def test_while_an_update_runs_nothing_is_told_to_restart():
     seen = stuck(True, [["tick", 179], ["tick", 1], ["answer", {"busy": {"busy": False}}], ["tick", 180]])
     at, before_next, next_, idle = seen[2], seen[3], seen[4], seen[6]
-    # Once for the welcome at the start, then once each time it asks whether to tell.
-    assert at["lines"]["chat"] == STARTING and at["dots"]["chat"] == "starting" and at["busy"] == 2
+    # Once for the welcome at the start, once for each of the 179 lines, and once to ask whether to tell.
+    assert at["lines"]["chat"] == STARTING and at["dots"]["chat"] == "starting" and at["busy"] == 181
     # The count starts again.
-    assert before_next["busy"] == 2 and next_["busy"] == 3 and next_["lines"]["chat"] == STARTING
-    assert idle["lines"]["chat"] == STUCK and idle["busy"] == 4
+    assert before_next["busy"] == 360 and next_["busy"] == 361 and next_["lines"]["chat"] == STARTING
+    assert idle["lines"]["chat"] == STUCK and idle["busy"] == 541
 
 
 @node
