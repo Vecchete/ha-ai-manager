@@ -50,6 +50,7 @@ inside() { docker exec "$name" "$@"; }
 mkdir "$work/contents.d"
 touch "$work/contents.d/init-ai-manager" "$work/contents.d/supervisor-door"
 # In the boot's place: where the name leads and which key there is, as the boot gets them.
+# shellcheck disable=SC2016 # the shell inside the container expands these
 printf '%s\n' '#!/command/with-contenv bash' \
     'getent hosts supervisor | cut -d" " -f1 >/tmp/at-boot' \
     'printf %s "${SUPERVISOR_TOKEN:-}" >/tmp/key-at-boot' >"$work/boot"
@@ -114,6 +115,7 @@ is "$(inside stat -c %a /run/ai-manager-door /run/ai-manager-door/ways.conf | tr
 
 step "after a crash of nginx everything goes to the Supervisor, then the door is back"
 # Run inside, to see the second between the two without missing it.
+# shellcheck disable=SC2016 # the shell inside the container expands these
 old=$(inside bash -c 'master=$(cat /run/ai-manager-door/nginx.pid); old=$(pgrep -P "$master" -x nginx)
 kill -9 "$master"
 for _ in $(seq 100); do grep -q "^172.30.32.2[[:space:]]*supervisor" /etc/hosts && break; sleep 0.01; done
