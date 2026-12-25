@@ -171,16 +171,19 @@ app can read it.
    and everything is there after about ten minutes.
 2. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
    into it. Open **Admin**, then **Resources**. If you do not see it there, press **Make it now**.
-3. **Say hello.** Open **Terminal** and run `claude`, `codex` or `agy`. Ask one of the five things above.
+3. **Say hello.** Open **Chat**, start a new session with an agent and ask one of the five things above. The
+   **Terminal** is the second way: there you run `claude`, `codex` or `agy`.
 
-The app's screen has two tabs:
+The app's screen has three tabs:
 
-- **Terminal**: where you talk to the agents. Closing the page does not end a running session. It keeps 50000 lines,
-  takes the mouse, and sends and receives files with `sz` and `rz`.
+- **Chat**: where you talk to the agents. It is Yep Anywhere: start a new session with an agent, or go on with an
+  earlier one.
 - **Admin**: the settings. **MCP** holds the tools of the agents. **Agent** holds the accounts. **Resources** holds
   `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and Restore**, **Update**
   and **About**. **Automations** and **GenieACS** have pages of their own. **Yep Anywhere**, at the foot of the
   sidebar, opens your agents' sessions in a new browser tab.
+- **Terminal**: a command line, where the agents run too. Closing the page does not end a running session. It keeps
+  50000 lines, takes the mouse, and sends and receives files with `sz` and `rz`.
 
 ## my-house
 
@@ -299,10 +302,10 @@ somebody. It needs version 0.8.0 of the app or newer.
 
 ## The ports
 
-Home Assistant reaches the page and the terminal with your login. **An install also opens 20 ports on your home network,
-and they ask for no password.** Anyone on your network can use them, a guest or a cheap gadget included. Through some of
-them they can do everything your agents can: change your Home Assistant, read your saved keys and reach the machine
-itself. So let only people and devices you trust into your network.
+Home Assistant reaches the chat, the admin page and the terminal with your login. **An install also opens 20 ports on
+your home network, and they ask for no password.** Anyone on your network can use them, a guest or a cheap gadget
+included. Through some of them they can do everything your agents can: change your Home Assistant, read your saved keys
+and reach the machine itself. So let only people and devices you trust into your network.
 
 | Port | What it is | What somebody there could do |
 |---|---|---|
@@ -325,8 +328,11 @@ A tool that waits for a key, or that you turned off, does not answer on its port
 for example, with `claude mcp add --transport http homeassistant http://<your Home Assistant>:8380/mcp`.
 
 **To close a port**, open **Settings > Apps > AI Manager**, go to the **Configuration** tab, and under **Network**
-clear the port's field. Save and restart the app. Yep Anywhere can be turned off instead: open **About** and turn it off
-under **Features**, which also frees the memory it takes.
+clear the port's field. Save and restart the app.
+
+**Yep Anywhere can't be turned off**: the **Chat** tab is Yep Anywhere. Port 3401 is a second way to it. Notifications
+on a phone and a microphone at home need that port, because browsers allow both only over https. Notifications are set
+up at that address. If you close the port, **Chat** still works.
 
 The other ten tools have a port too, which is closed until you set one under **Show disabled ports**. They ask for no
 password either. An install from before version 0.9.0 keeps the ports it had, and you open more of them there.

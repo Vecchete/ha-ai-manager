@@ -297,6 +297,23 @@ def test_the_two_projects_say_that_one_is_private():
     assert "private repository" in PAGES["README.md"].split("\n## Two projects\n")[1].split("\n## ")[0]
 
 
+def test_the_first_hour_starts_in_the_chat_and_names_the_tabs_in_their_order():
+    first = " ".join(section("The first hour").split())
+    assert "**Say hello.** Open **Chat**, start a new session with an agent" in first
+    assert "The **Terminal** is the second way" in first and "three tabs" in first
+    assert re.findall(r"(?m)^- \*\*(\w+)\*\*:", section("The first hour")) == ["Chat", "Admin", "Terminal"]
+    said = " ".join(PAGES["README.md"].split())
+    assert "Now open **Chat**, start a new session with an agent" in said
+
+
+def test_yep_anywhere_is_not_said_to_have_a_switch():
+    ports = " ".join(section("The ports").split())
+    for words in ("**Yep Anywhere can't be turned off**", "a microphone at home", "only over https",
+                  "If you close the port, **Chat** still works."):
+        assert words in ports, words
+    assert "Yep Anywhere can be turned off" not in ports
+
+
 def test_the_token_says_what_it_makes_and_what_its_end_means():
     token = section("The GitHub token")
     for words in ("does not start without it", "private repository", "four steps", "14 days before"):

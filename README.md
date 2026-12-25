@@ -4,7 +4,7 @@
 
 AI Manager puts an AI agent to work on your Home Assistant. You ask in your own words, and the agent looks at your
 house and does the job. It runs **Claude Code**, **Codex** and **Antigravity** as a Home Assistant app, with your own
-account, behind a terminal and a settings page in the sidebar.
+account, behind a chat, a settings page and a terminal in the sidebar.
 
 **AI Manager is private.** The app starts only with an AI Manager key, which Lucas Vecchete gives to people he knows.
 Please don't ask for one, and don't install the app without one.
@@ -81,8 +81,9 @@ Do all eight steps, in this order. None is optional.
 8. Open **Automations**, press **Switch on**, choose **Look and act** and press **Save**. Your automations can then ask
    an agent.
 
-Now open **Terminal**, run `claude`, `codex` or `agy`, and ask. [DOCS.md](ai_manager/DOCS.md) has the four steps for the
-token, the first hour, the ports, backups, how to remove it and what to do when something is wrong.
+Now open **Chat**, start a new session with an agent, and ask. The **Terminal** tab is the second way: run `claude`,
+`codex` or `agy` there. [DOCS.md](ai_manager/DOCS.md) has the four steps for the token, the first hour, the ports,
+backups, how to remove it and what to do when something is wrong.
 
 ## Two projects
 
