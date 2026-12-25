@@ -91,8 +91,8 @@ paste.
 Do all eight steps, in this order. None is optional: the agents count on every one of them, and only a person can do
 them.
 
-1. Press the button above. Or open **Settings > Apps > App store**, choose **Repositories** in the menu, and add
-   `https://github.com/Vecchete/ha-ai-manager`.
+1. Press the button above. Or open **Settings > Apps**, press **Install app**, choose **Repositories** in the menu at
+   the top right, press **Add** and paste `https://github.com/Vecchete/ha-ai-manager`.
 2. Install **AI Manager** from the app store. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
    starts only with both. The next two sections say more about each.
@@ -103,9 +103,10 @@ them.
 6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
    over: the message about setting up is gone.
 7. Open **Admin**, then **Agent**, and add an account: press the **+** of Claude Code, Codex or Antigravity and follow
-   the link, or paste an API key. One is enough to begin with. **Chat** opens once it is there.
-8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** and press **Save**. Now
-   your automations can ask an agent. **Automations that ask an agent** says how.
+   the link, or paste an API key. One is enough to begin with. **Chat** opens once it is there, and until then its
+   button **Add an account** leads to the same page.
+8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** at **Automations may**
+   and press **Save**. Now your automations can ask an agent. **Automations that ask an agent** says how.
 
 The app needs two things for GitHub. Each has one job, and you need both.
 

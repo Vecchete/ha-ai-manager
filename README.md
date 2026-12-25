@@ -62,8 +62,8 @@ as ChatGPT, Claude or Gemini can take you through it: that page has the text to 
 
 Do all eight steps, in this order. None is optional.
 
-1. Press the button, or add `https://github.com/Vecchete/ha-ai-manager` in **Settings > Apps > App store >
-   Repositories**.
+1. Press the button. Or open **Settings > Apps**, press **Install app**, choose **Repositories** in the menu at the top
+   right, press **Add** and paste `https://github.com/Vecchete/ha-ai-manager`.
 2. Install **AI Manager**. The next four steps are on its page.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
    starts only with both. They are two different things: the key opens AI Manager's own program, the token your own

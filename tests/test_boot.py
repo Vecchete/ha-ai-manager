@@ -1111,7 +1111,9 @@ def test_the_words_of_a_start_that_is_refused(key, token, protected, opening, st
 def test_the_messages_link_to_what_the_documentation_holds():
     docs = (BOOT_FILE.parents[4] / "DOCS.md").read_text(encoding="utf-8")
     assert f"({aim_boot.NEW_TOKEN})" in docs
-    assert aim_boot.ABOUT_TOKEN.endswith("/ai_manager/DOCS.md#the-github-token") and "\n## The GitHub token\n" in docs
+    page = (BOOT_FILE.parents[5] / "docs" / "step-by-step.md").read_text(encoding="utf-8")
+    assert aim_boot.ABOUT_TOKEN.endswith("/blob/main/docs/step-by-step.md#make-the-github-token")
+    assert "\n### Make the GitHub token\n" in page and f"({aim_boot.NEW_TOKEN})" in page
     assert aim_boot.Boot().github_api == "https://api.github.com"
 
 

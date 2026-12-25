@@ -172,8 +172,8 @@ def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
 
 # What a person reads about the GitHub token, when a new install does not start with it.
 GITHUB_NOTICE_ID = "ai_manager_github_rights"
-ABOUT_TOKEN = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-github-token"
-ABOUT_TOKEN_WORDS = "About the token"
+ABOUT_TOKEN = "https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md#make-the-github-token"
+ABOUT_TOKEN_WORDS = "The token, step by step with pictures"
 # GitHub's page for a new token, with the name, the rights and "No expiration" filled in.
 NEW_TOKEN = ("https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key"
              "&default_expires_at=none")
