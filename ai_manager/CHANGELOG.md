@@ -9,6 +9,8 @@
 - Yep Anywhere always runs, and the switch that turned it off is gone. If you had turned it off, it starts with this
   update.
 - Its port, 3401, is still there. Notifications on a phone and a microphone at home need it.
+- If you still see two tabs after the update, your browser shows its old copy. Reload the page, or close Home
+  Assistant's app on your phone and open it again.
 
 ## 0.10.1
 
