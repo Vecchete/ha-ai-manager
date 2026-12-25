@@ -253,12 +253,20 @@ def test_nothing_says_how_to_get_a_key():
 
 
 def test_the_changelog_says_that_keys_cannot_be_requested():
-    newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
-    assert newest == (
-        "0.10.1 - **AI Manager keys can't be requested.** Lucas Vecchete gives them to people he knows. The app's "
+    entry = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## 0.10.1\n")[1].split("\n## ")[0].split())
+    assert entry == (
+        "- **AI Manager keys can't be requested.** Lucas Vecchete gives them to people he knows. The app's "
         "messages and its documentation say so now. - Your **GitHub token** opens only your own GitHub account. The app "
         "no longer tries it for AI Manager's own program when the key is missing: only the **AI Manager key** opens "
         "that.")
+
+
+def test_the_changelog_says_what_the_chat_tab_changes():
+    newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
+    for words in ("New tab **Chat**", "**Chat**, **Admin** and **Terminal**, in this order",
+                  "A browser that never opened AI Manager starts on Chat", "Yep Anywhere always runs, and the switch",
+                  "If you had turned it off, it starts with this update"):
+        assert words in newest, words
 
 
 def test_the_entry_of_the_version_that_brought_the_key_opens_with_what_to_do():

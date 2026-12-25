@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0
+
+- New tab **Chat**: your agents' sessions in Yep Anywhere, inside AI Manager. Start a new session with an agent there,
+  or go on with an earlier one.
+- The tabs are **Chat**, **Admin** and **Terminal**, in this order. A browser that never opened AI Manager starts on
+  Chat. Any other starts on the tab you had last.
+- Yep Anywhere always runs, and the switch that turned it off is gone. If you had turned it off, it starts with this
+  update.
+- Its port, 3401, is still there. Notifications on a phone and a microphone at home need it.
+
 ## 0.10.1
 
 - **AI Manager keys can't be requested.** Lucas Vecchete gives them to people he knows. The app's messages and its
