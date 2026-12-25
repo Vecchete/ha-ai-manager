@@ -57,7 +57,9 @@ def test_the_line_lies_over_the_frame_and_the_dot_shows_under_a_contrast_theme()
 
 
 def test_a_phone_with_its_keyboard_open_gets_the_whole_height():
-    assert "@media (max-height: 260px) and (pointer: coarse) { .bar { display: none; } }" in CSS
+    height = int(re.search(r"@media \(max-height: (\d+)px\) and \(pointer: coarse\) \{ \.bar \{ display: none; \} \}", CSS)[1])
+    # About 200 px are left with the keyboard open, about 253 without it, where the tabs have to stay.
+    assert 200 <= height < 253 and height == 220
 
 
 # Stand-ins for the page, the storage, the history, the network and the clock. An answer is the status of an address,
