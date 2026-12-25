@@ -72,7 +72,8 @@ def test_a_phone_with_its_keyboard_open_gets_the_whole_height():
 
 
 # Stand-ins for the page, the storage, the history, the network and the clock. An answer is the status of an address,
-# and of "busy" what it says; an address without one does not get through. A step is ["answer", {address: status}],
+# and of "busy" what it says, or a status, or "later": the question then waits for a step ["say", what]. An address
+# without one does not get through. A step is ["answer", {address: status}],
 # ["tick", times] (the timers run), ["click", tab], ["key", tab, key] or ["back", tab] (the browser goes to the history
 # entry of that tab); after each, and at the start, the page is written down.
 HARNESS = r"""
@@ -85,7 +86,9 @@ function element(extra) {
                          setAttribute: (name, value) => { attrs[name] = value; },
                          getAttribute: (name) => (name in attrs ? attrs[name] : null) }, extra);
 }
-const byId = {}, tabs = [], loads = [], asked = [], history = [], said = [], events = {};
+const byId = {}, tabs = [], loads = [], asked = [], history = [], said = [], events = {}, waiting = [];
+const heard = (said) => (typeof said === "number" ? { ok: false, status: said }
+                         : { ok: true, json: () => Promise.resolve(said) });
 let timers = [], focused = null;
 for (const name of ["chat", "admin", "terminal"]) {
   const classes = new Set();
@@ -122,7 +125,8 @@ const context = {
   fetch: (url) => {
     asked.push(url);
     if (answers[url] === undefined) return Promise.reject(new Error("no answer"));
-    if (url === "busy") return Promise.resolve({ ok: true, json: () => Promise.resolve({ busy: answers[url] }) });
+    if (url === "busy" && answers[url] === "later") return new Promise((resolve) => waiting.push(resolve));
+    if (url === "busy") return Promise.resolve(heard(answers[url]));
     return Promise.resolve({ status: answers[url], ok: answers[url] < 300 });
   },
   setTimeout: (fn, ms) => { timers.push({ fn, ms }); },
@@ -152,6 +156,7 @@ function now() {
     if (what === "tick") for (let i = 0; i < arg; i++) {
       const due = timers; timers = []; due.forEach((t) => t.fn()); await settle();
     }
+    if (what === "say") waiting.splice(0).forEach((resolve) => resolve(heard(arg)));
     if (what === "click") byId["tab-" + arg].listeners.click();
     if (what === "key") byId["tab-" + arg].listeners.keydown({ key, preventDefault() {} });
     if (what === "back") events.popstate({ state: arg && { tab: "tab-" + arg } });
@@ -261,7 +266,7 @@ def test_any_other_answer_says_nothing_and_counts_nothing(other):
 
 def stuck(busy, more=()):
     """A Yep Anywhere that never starts: the first question and 179 ticks make 180 answers of 503."""
-    answers = {"health": 200, "chat/health": 503} | ({} if busy is None else {"busy": busy})
+    answers = {"health": 200, "chat/health": 503} | ({} if busy is None else {"busy": {"busy": busy}})
     return run(["tick", 178], ["tick", 1], *more, answers=answers)
 
 
@@ -269,26 +274,28 @@ def stuck(busy, more=()):
 @pytest.mark.parametrize("busy", [False, None])
 def test_after_fifteen_minutes_it_says_that_it_does_not_start(busy):
     _, before, at, later, _, up = stuck(busy, [["tick", 200], ["answer", {"chat/health": 200}], ["tick", 1]])
-    assert before["lines"]["chat"] == STARTING and before["busy"] == 0
-    assert at["lines"]["chat"] == STUCK and at["dots"]["chat"] == "does not start bad" and at["busy"] == 1
+    asked = before["busy"]  # for the welcome, at the start
+    assert before["lines"]["chat"] == STARTING
+    assert at["lines"]["chat"] == STUCK and at["dots"]["chat"] == "does not start bad" and at["busy"] == asked + 1
     # The questions go on, "busy" is not asked again, and an ok ends it.
-    assert later["lines"]["chat"] == STUCK and later["waits"] == [5000, 30000] and later["busy"] == 1
+    assert later["lines"]["chat"] == STUCK and later["waits"] == [5000, 30000] and later["busy"] == asked + 1
     assert up["lines"]["chat"] == up["dots"]["chat"] == "" and up["loads"] == ["admin/", "chat/"]
 
 
 @node
 def test_while_an_update_runs_nothing_is_told_to_restart():
-    seen = stuck(True, [["tick", 179], ["tick", 1], ["answer", {"busy": False}], ["tick", 180]])
+    seen = stuck(True, [["tick", 179], ["tick", 1], ["answer", {"busy": {"busy": False}}], ["tick", 180]])
     at, before_next, next_, idle = seen[2], seen[3], seen[4], seen[6]
-    assert at["lines"]["chat"] == STARTING and at["dots"]["chat"] == "starting" and at["busy"] == 1
+    # Once for the welcome at the start, then once each time it asks whether to tell.
+    assert at["lines"]["chat"] == STARTING and at["dots"]["chat"] == "starting" and at["busy"] == 2
     # The count starts again.
-    assert before_next["busy"] == 1 and next_["busy"] == 2 and next_["lines"]["chat"] == STARTING
-    assert idle["lines"]["chat"] == STUCK and idle["busy"] == 3
+    assert before_next["busy"] == 2 and next_["busy"] == 3 and next_["lines"]["chat"] == STARTING
+    assert idle["lines"]["chat"] == STUCK and idle["busy"] == 4
 
 
 @node
 def test_an_open_page_that_never_comes_back_is_told_the_same():
-    seen = run(["answer", {"chat/health": 503, "busy": False}], ["tick", 40], ["tick", 200])
+    seen = run(["answer", {"chat/health": 503, "busy": {"busy": False}}], ["tick", 40], ["tick", 200])
     assert seen[2]["lines"]["chat"] == AGAIN and seen[3]["lines"]["chat"] == STUCK
 
 
@@ -316,3 +323,67 @@ def test_the_arrow_keys_go_through_the_tabs_in_their_order():
                ["key", "chat", "ArrowLeft"], ["key", "terminal", "ArrowLeft"])[1:]
     assert [step["selected"] for step in seen] == [["admin"], ["terminal"], ["chat"], ["terminal"], ["admin"]]
     assert [step["focused"] for step in seen] == ["admin", "terminal", "chat", "terminal", "admin"]
+
+
+WELCOME = {"busy": False, "welcome": True}
+
+
+@node
+@pytest.mark.parametrize("remembered, tab", [(None, "chat"), ("tab-terminal", "terminal"), ("tab-admin", "admin")])
+def test_a_new_install_opens_on_admin_and_remembers_nothing(remembered, tab):
+    stored = {PRESSED: remembered} if remembered else {}
+    first, = run(stored=dict(stored), answers=UP | {"busy": WELCOME})
+    assert first["selected"] == first["shown"] == first["reachable"] == ["admin"]
+    assert "admin/" in first["loads"] and first["focused"] is None
+    # In place of the entry it began with, so that Back leads to no empty tab.
+    assert first["history"] == [["replace", "tab-" + tab], ["replace", "tab-admin"]]
+    assert first["stored"] == stored and first["busy"] == 1
+
+
+@node
+@pytest.mark.parametrize("said, asked", [({"busy": False}, 1), ({"busy": True, "welcome": False}, 1),
+                                         (502, 2), (None, 2)])
+def test_without_the_word_welcome_the_tab_stays(said, asked):
+    """An install with an account, an engine that knows no welcome, and a page that does not answer "busy". The last
+    two are asked once more when the admin page first answers, and never after that."""
+    answers = UP | ({} if said is None else {"busy": said})
+    first, later = run(["tick", 3], stored={PRESSED: "tab-terminal"}, answers=answers)
+    for seen in (first, later):
+        assert seen["selected"] == seen["shown"] == ["terminal"] and seen["busy"] == asked
+        assert seen["history"] == [["replace", "tab-terminal"]] and seen["stored"] == {PRESSED: "tab-terminal"}
+
+
+@node
+def test_a_page_that_does_not_answer_yet_is_asked_again_once_admin_answers():
+    first, waiting, _, up = run(["tick", 3], ["answer", {"health": 200, "busy": WELCOME}], ["tick", 1],
+                                answers={"chat/health": 200, "health": 502, "busy": 502})
+    assert first["selected"] == waiting["selected"] == ["chat"] and first["busy"] == waiting["busy"] == 1
+    assert up["selected"] == up["shown"] == ["admin"] and up["busy"] == 2 and "admin/" in up["loads"]
+    assert up["history"] == [["replace", "tab-chat"], ["replace", "tab-admin"]] and up["stored"] == {}
+
+
+@node
+def test_admin_answering_first_asks_nothing_beside_the_question_of_the_load():
+    first, account = run(["say", {"busy": False}], answers=UP | {"busy": "later"})
+    assert first["busy"] == account["busy"] == 1 and account["selected"] == ["chat"]
+    # A question that got nothing is asked again, with the admin page answering by then.
+    _, again, new = run(["say", 502], ["say", WELCOME], answers=UP | {"busy": "later"})
+    assert again["busy"] == 2 and again["selected"] == ["chat"] and new["selected"] == ["admin"]
+
+
+@node
+@pytest.mark.parametrize("step, tab", [(["click", "terminal"], "terminal"), (["click", "chat"], "chat"),
+                                       (["key", "chat", "ArrowLeft"], "terminal"), (["back", "chat"], "chat")])
+def test_a_press_before_the_answer_wins(step, tab):
+    _, pressed, answered = run(step, ["say", WELCOME], answers=UP | {"busy": "later"})
+    assert answered["selected"] == answered["shown"] == [tab] and answered["history"] == pressed["history"]
+    assert answered["busy"] == 1
+
+
+@node
+@pytest.mark.parametrize("said, tab", [({"welcome": False}, "chat"), (WELCOME, "admin")])
+def test_only_the_first_answer_of_a_load_decides(said, tab):
+    seen = run(["answer", {"busy": WELCOME, "health": 502}], ["tick", 2], ["answer", {"health": 200}], ["tick", 2],
+               answers=UP | {"busy": said})
+    assert seen[0]["selected"] == seen[-1]["selected"] == [tab]
+    assert seen[-1]["busy"] == 1 and seen[-1]["history"] == seen[0]["history"]

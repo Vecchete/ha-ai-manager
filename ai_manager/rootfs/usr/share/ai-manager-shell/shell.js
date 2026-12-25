@@ -6,7 +6,7 @@
 // Anywhere is a big page.
 const views = {
   "tab-chat": { frame: "chat", src: "chat/", health: "chat/health" },
-  "tab-admin": { frame: "admin", src: "admin/", health: "health", unseen: true },
+  "tab-admin": { frame: "admin", src: "admin/", health: "health", unseen: true, welcomes: true },
   "tab-terminal": { frame: "terminal", src: "terminal/" },
 };
 // What the line says, with the word of the tab in it: "starting" over an empty frame, "again" over a page that is open,
@@ -20,6 +20,8 @@ const words = {
 const TOO_MANY = 180;
 const PRESSED = "ai-manager-tab-pressed";
 const tabs = [...document.querySelectorAll('[role="tab"]')];
+// Whether this load may still open Admin for a new install's welcome.
+let undecided = true;
 
 function load(tab) {
   const view = views[tab.id];
@@ -47,6 +49,7 @@ function show(tab, focus) {
 // A person's choice, and only that, is remembered. Each one is a step of the history, so that a phone's Back shows the
 // tab before.
 function press(tab, focus) {
+  undecided = false; // a tab the person chose is never taken from them, the open one neither
   if (tab.getAttribute("aria-selected") === "true") return;
   history.pushState({ tab: tab.id }, "");
   show(tab, focus);
@@ -63,7 +66,9 @@ tabs.forEach((tab, i) => {
 
 window.addEventListener("popstate", (e) => {
   const tab = tabs.find((t) => t.id === e.state?.tab);
-  if (tab) show(tab, false);
+  if (!tab) return;
+  undecided = false;
+  show(tab, false);
 });
 
 let remembered = null;
@@ -89,13 +94,27 @@ function say(tab, state) {
   dot.setAttribute("aria-label", state === "stuck" ? "does not start" : "starting");
 }
 
-// Whether an update or the first installation runs: a slow one must not be told to restart.
+// What the admin page says about itself, or null when it does not answer.
 async function busy() {
   try {
     const res = await fetch("busy", { cache: "no-store" });
-    return res.ok && (await res.json()).busy === true;
-  } catch { return false; }
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
 }
+
+// A new install without an AI account opens on Admin, where its welcome is. The first answer decides, and the tab is
+// shown before it comes, so nobody waits for it. Not remembered and no step of the history: nobody pressed anything,
+// and Back must not lead to a Chat that can't answer yet.
+async function welcome() {
+  const said = await busy();
+  if (!said || !undecided) return;
+  undecided = false;
+  if (said.welcome !== true) return;
+  const tab = document.getElementById("tab-admin");
+  history.replaceState({ tab: tab.id }, "");
+  show(tab, false);
+}
+const atLoad = welcome();
 
 // The web server said that nothing answers behind it.
 async function missed(tab) {
@@ -104,7 +123,8 @@ async function missed(tab) {
   view.missed += 1;
   if (view.said === "stuck") return;
   if (view.missed === TOO_MANY) {
-    if (await busy()) view.missed = 0;
+    // An update or the first installation runs: a slow one must not be told to restart.
+    if ((await busy())?.busy === true) view.missed = 0;
     else return say(tab, "stuck");
   }
   // A page that is open rides out one missed answer.
@@ -123,6 +143,11 @@ async function check(tab) {
     view.ok = true;
     view.missed = 0;
     say(tab, "");
+    // On a new install the admin page may not have answered at the load: asked once more, when it first answers.
+    if (view.welcomes) {
+      view.welcomes = false;
+      atLoad.then(() => undecided && welcome());
+    }
     if (view.unseen || tab.getAttribute("aria-selected") === "true") load(tab);
   } else if (status === 502 || status === 503 || status === 504) {
     await missed(tab);

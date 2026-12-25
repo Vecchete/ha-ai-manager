@@ -184,7 +184,31 @@ from 172.30.32.2 -fS -o /dev/null "$page/health"
 from 172.30.32.2 -fS -o /dev/null "$page/chat/health"
 # As Home Assistant's ingress asks: the app's path in a header, and cut off the address.
 ingress=/api/hassio_ingress/smoke
-# A new install has no AI account: both ways to the chat show the page that says so.
+# Whether the screen is told to open on Admin for the welcome: $1 is true or false.
+welcomes() { [[ $(from 172.30.32.2 "$page/busy") == *"\"welcome\": $1"* ]]; }
+# Admin as the screen gets it, its redirects followed. They name Home Assistant's path, which the Supervisor cuts off.
+admin() {
+    local path=/admin/ answer next
+    for _ in 1 2 3 4 5; do
+        answer=$(from 172.30.32.2 -D - -w ' status %{http_code}' -H "X-Forwarded-Prefix: $ingress" "$page$path")
+        next=$(sed -n '1,/^\r$/s/^location: *//Ip' <<<"$answer" | tr -d '\r')
+        [ -n "$next" ] || break
+        path=${next#"$ingress"}
+    done
+    printf '%s' "$answer"
+}
+greets() { [[ $1 == *"Welcome to AI Manager"* || $1 == *"Add your AI account"* ]]; }
+welcome_shown() { greets "$(admin)"; }
+# A page of Admin's own, which answers and greets nobody.
+admin_open() {
+    local answer
+    answer=$(admin)
+    [[ $answer == *"status 200" ]] && ! greets "$answer"
+}
+# A new install has no AI account: the screen opens on Admin, which shows the welcome.
+until_true 60 welcomes true
+until_true 60 welcome_shown
+# And both ways to the chat show the page that says so.
 waiting=$(from 172.30.32.2 -w ' status %{http_code}' -H "X-Forwarded-Prefix: $ingress" "$page/chat/")
 [[ $waiting == *"Chat needs an AI account"*"status 503" ]] || fail "the chat does not ask for an AI account"
 says https://127.0.0.1:3400/ "Chat needs an AI account" || fail "port 3400 does not ask for an AI account"
@@ -193,6 +217,8 @@ says https://127.0.0.1:3400/ "status 503" || fail "port 3400 does not answer 503
 python3 -c 'import json, secrets; print(json.dumps({"OPENAI_API_KEY": "sk-" + secrets.token_hex(20)}))' |
     docker exec -i "$name" runuser -u agent -- sh -c "umask 077 && mkdir -p $home/.codex && cat >$home/.codex/auth.json"
 until_true 120 says https://127.0.0.1:3400/ "status 200"
+until_true 120 welcomes false
+until_true 60 admin_open
 chat=$(from 172.30.32.2 -fS -H "X-Forwarded-Prefix: $ingress" "$page/chat/")
 [[ $chat == *"$ingress/chat/assets/"* ]] || fail "the chat's page does not name its files under Home Assistant's path"
 [[ $chat != *'src="/assets/'* ]] || fail "the chat's page names a file at the root of Home Assistant's address"
