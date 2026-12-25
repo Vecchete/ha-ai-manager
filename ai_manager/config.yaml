@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.14.0"
+version: "0.14.1"
 image: "ghcr.io/vecchete/ai-manager"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
@@ -22,6 +22,10 @@ host_network: false
 homeassistant_api: true
 hassio_api: true
 hassio_role: manager
+# The key the app talks to the Supervisor with. Home Assistant plans to stop handing it out by itself one day, and an app
+# that says nothing gets none from then on. With this line it keeps coming until the way that needs it is gone
+# (github.com/home-assistant/supervisor/issues/7394, "Default flips").
+supervisor_api_tcp: true
 auth_api: true
 # Docker's socket, the way to the system's own shell. The Supervisor hands it over only while a person has turned
 # Protection mode off on the app's page. It is on by default, and an app cannot turn its own. The app does not start

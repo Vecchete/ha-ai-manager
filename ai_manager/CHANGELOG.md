@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1
+
+- Nothing changes for you today. Home Assistant will one day stop giving apps their key to the Supervisor by itself.
+  AI Manager asks for it now, so it keeps working then.
+
 ## 0.14.0
 
 - Programs you installed with `apt` are back shortly after a start, without downloading them again. Programs from

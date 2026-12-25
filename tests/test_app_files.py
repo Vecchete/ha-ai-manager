@@ -41,6 +41,8 @@ def test_required_keys_and_versions():
 def test_the_rights_of_the_container():
     assert CONFIG["hassio_api"] and CONFIG["hassio_role"] == "manager"
     assert CONFIG["homeassistant_api"] and CONFIG["auth_api"]
+    # Said, not left to the Supervisor's default, which Home Assistant plans to turn round: the app would lose its key.
+    assert CONFIG["supervisor_api_tcp"] is True
     assert CONFIG["host_network"] is False
     assert CONFIG["homeassistant"] == "2026.12.0"
     maps = {entry["type"]: entry["read_only"] for entry in CONFIG["map"]}
