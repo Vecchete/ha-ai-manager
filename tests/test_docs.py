@@ -264,7 +264,7 @@ def test_the_changelog_says_that_keys_cannot_be_requested():
 def test_the_changelog_says_what_the_chat_tab_changes():
     newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
     for words in ("New tab **Chat**", "**Chat**, **Admin** and **Terminal**, in this order",
-                  "A browser that never opened AI Manager starts on Chat", "Yep Anywhere always runs, and the switch",
+                  "AI Manager opens on Chat, and after that on the tab you pressed last", "Yep Anywhere always runs, and the switch",
                   "If you had turned it off, it starts with this update"):
         assert words in newest, words
 
@@ -320,6 +320,20 @@ def test_yep_anywhere_is_not_said_to_have_a_switch():
                   "If you close the port, **Chat** still works."):
         assert words in ports, words
     assert "Yep Anywhere can be turned off" not in ports
+
+
+def test_the_chat_has_one_name_beside_the_tab_too():
+    """The link of the admin page and the port that reaches it without Home Assistant are called Chat."""
+    first = " ".join(section("The first hour").split())
+    assert "**Chat**, at the foot of the sidebar, opens the chat alone, in a new browser tab." in first
+    row = "| 3401 | Chat (Yep Anywhere): your agents' sessions in a browser or on a phone, without Home Assistant |"
+    assert row in section("The ports")
+    config = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
+    assert config["ports_description"]["3400/tcp"].startswith(
+        "Chat (Yep Anywhere), your agents' sessions in a browser or on a phone, without Home Assistant. It is open: ")
+    portuguese = yaml.safe_load((APP / "translations" / "pt-BR.yaml").read_text(encoding="utf-8"))
+    assert portuguese["network"]["3400/tcp"].startswith(
+        "Chat (Yep Anywhere), as sessões dos seus agentes no navegador ou no celular, sem o Home Assistant. Está aberto: ")
 
 
 def test_the_token_says_what_it_makes_and_what_its_end_means():

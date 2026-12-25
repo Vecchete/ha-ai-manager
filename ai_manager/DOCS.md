@@ -180,8 +180,8 @@ The app's screen has three tabs:
   earlier one.
 - **Admin**: the settings. **MCP** holds the tools of the agents. **Agent** holds the accounts. **Resources** holds
   `my-house`, the GitHub token and your skills. **System** holds **Performance**, **Backup and Restore**, **Update**
-  and **About**. **Automations** and **GenieACS** have pages of their own. **Yep Anywhere**, at the foot of the
-  sidebar, opens your agents' sessions in a new browser tab.
+  and **About**. **Automations** and **GenieACS** have pages of their own. **Chat**, at the foot of the sidebar, opens
+  the chat alone, in a new browser tab.
 - **Terminal**: a command line, where the agents run too. Closing the page does not end a running session. It keeps
   50000 lines, takes the mouse, and sends and receives files with `sz` and `rz`.
 
@@ -310,7 +310,7 @@ and reach the machine itself. So let only people and devices you trust into your
 | Port | What it is | What somebody there could do |
 |---|---|---|
 | 8765 | The admin page, `https://<your Home Assistant>:8765/` | Read your saved keys and change what your agents do |
-| 3401 | Yep Anywhere: your agents' sessions in a browser or on a phone | Use your agents, for everything they can do |
+| 3401 | Chat (Yep Anywhere): your agents' sessions in a browser or on a phone, without Home Assistant | Use your agents, for everything they can do |
 | 8380 | The tool for Home Assistant | Change anything in your Home Assistant |
 | 8170, 8370 | Memory Bank and Basic Memory, the agents' notes | Read and change the notes |
 | 8898, 8899 | Microsoft 365 and Spotify | Once you are signed in: read your mail, send mail as you, use your music account |
