@@ -23,6 +23,16 @@ def test_the_tabs_stand_in_the_order_chat_admin_terminal():
     assert re.findall(r'<section id="view-(\w+)"[^>]*\shidden>', INDEX) == ["admin", "terminal"]
 
 
+def test_a_new_page_never_meets_an_old_script():
+    """A browser that kept the script of before the Chat tab showed an empty screen with the new page: that script knows
+    no such tab. The files are asked for under a name no older copy has, and are asked for again each time."""
+    assert re.findall(r'(?:href|src)="(shell\.\w+)([^"]*)"', INDEX) == [("shell.css", "?v=2"), ("shell.js", "?v=2")]
+    nginx = (APP / "rootfs" / "etc" / "nginx" / "nginx.conf").read_text(encoding="utf-8")
+    for where in ("location = / {", r"location ~ ^/shell\.(css|js)$ {"):
+        block = nginx[nginx.index(where):]
+        assert 'add_header Cache-Control "no-cache";' in block[:block.index("}")], where
+
+
 def test_the_chat_frame_may_do_what_yep_anywhere_needs():
     assert '<iframe id="chat" title="Chat" allow="clipboard-read; clipboard-write; fullscreen; microphone">' in INDEX
     assert not re.search(r"<iframe[^>]*\ssrc=", INDEX), "the script decides when a frame loads"
