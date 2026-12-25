@@ -486,8 +486,9 @@ What stays, for you to remove if you want:
 
 ## Problems
 
-- **The machine runs short of memory**: turn heavy tools off on the **MCP** page, such as the browsers and reading
-  text in pictures.
+- **The machine runs short of memory**: AI Manager starts tools again by itself when they hold far more memory than
+  they need. An agent that is using one loses it for up to half a minute. If memory stays short, turn heavy tools off
+  on the **MCP** page, such as the browsers and reading text in pictures.
 - **The install stops with "An unknown error occurred"**: the download was cut off. Press **Install** again.
 - **The app does not start**: the GitHub token is missing. Home Assistant itself refuses to start it and asks for
   that option. Paste the token into **Configuration**.
