@@ -11,7 +11,8 @@ The pictures show Home Assistant in English. In another language the places are 
 Copy this and paste it into ChatGPT, Claude, Gemini or another AI chat:
 
 ```
-Help me set up AI Manager in my Home Assistant, one step at a time. Read this page first and follow it:
+Help me set up AI Manager in my Home Assistant, one step at a time.
+Read this page first and follow it:
 https://raw.githubusercontent.com/Vecchete/ha-ai-manager/main/docs/for-ai-assistants.md
 ```
 
