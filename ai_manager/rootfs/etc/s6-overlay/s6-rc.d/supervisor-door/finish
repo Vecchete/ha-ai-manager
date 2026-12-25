@@ -1,0 +1,5 @@
+#!/bin/bash
+# After the door ended, also by a crash. $4 is the process group of what ran: nginx's worker outlives a killed master and
+# holds the address. Then the name leads to the Supervisor again, until the next start.
+[ "${4:-0}" -gt 1 ] && kill -9 -- "-$4" 2>/dev/null
+exec timeout -k 1 3 /usr/bin/python3 /usr/lib/ai-manager-boot/aim_door.py close

@@ -1,0 +1,21 @@
+#!/command/with-contenv bash
+# The door to the Supervisor (aim_door.py). It runs before the boot, as root, which alone may open the socket.
+# s6 waits for this service without any limit, so it hears "ready" whatever happens: when the door is open, at once
+# when it cannot open, and after 15 seconds at the latest. A broken pipe is no problem: s6 reads one line only.
+(sleep 15; trap '' PIPE; echo >&3) 2>/dev/null &
+timeout -k 1 12 /usr/bin/python3 /usr/lib/ai-manager-boot/aim_door.py open
+status=$?
+if [ "$status" -eq 0 ]; then
+    /usr/bin/python3 /usr/lib/ai-manager-boot/aim_door.py lead $$ &
+    exec nginx -e /dev/stderr -c /etc/nginx/supervisor-door.conf -g "daemon off;"
+fi
+(trap '' PIPE; echo >&3) 2>/dev/null
+# 3: a system without the socket, nothing to try again.
+[ "$status" -ne 3 ] || exec sleep infinity
+# 1 has said why. Anything else means that the script itself does not work.
+if [ "$status" -ne 1 ] && mkdir -p /run/ai-manager-door && [ ! -e /run/ai-manager-door/broken ]; then
+    touch /run/ai-manager-door/broken
+    echo "[ai-manager door] Home Assistant is reached over the network, as before: the door does not start ($status)."
+fi
+# s6 then starts the service again, which tries again.
+exec sleep 30

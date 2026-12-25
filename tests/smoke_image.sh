@@ -91,6 +91,9 @@ copies=$(docker run --rm --entrypoint find "$image" / -xdev \
 [ -z "$copies" ] || fail "the image carries a copy of the service: $copies"
 docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; chromium --version; nginx -v; tshark --version >/dev/null'
 
+step "the door to the Supervisor"
+"$(dirname "$0")/smoke_door.sh" "$image"
+
 step "with a key that GitHub does not know it does not start"
 key_option "$wrong" "$name-wrong-data"
 status=0

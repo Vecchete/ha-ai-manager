@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.14.1"
+version: "0.15.0"
 image: "ghcr.io/vecchete/ai-manager"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
@@ -22,8 +22,9 @@ host_network: false
 homeassistant_api: true
 hassio_api: true
 hassio_role: manager
-# The key the app talks to the Supervisor with. Home Assistant plans to stop handing it out by itself one day, and an app
-# that says nothing gets none from then on. With this line it keeps coming until the way that needs it is gone
+# The second way to the Supervisor, over the network with a key, for when the socket Home Assistant gives apps fails
+# (aim_door.py). Home Assistant plans to stop handing the key out by itself one day, and an app that says nothing gets
+# none from then on. With this line it keeps coming until that way is gone
 # (github.com/home-assistant/supervisor/issues/7394, "Default flips").
 supervisor_api_tcp: true
 auth_api: true

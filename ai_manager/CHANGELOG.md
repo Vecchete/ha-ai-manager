@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- AI Manager now talks to Home Assistant over the connection Home Assistant made for apps. The old one is there in case
+  the new one fails. There is nothing to do, and nothing looks different.
+
 ## 0.14.1
 
 - Nothing changes for you today. Home Assistant will one day stop giving apps their key to the Supervisor by itself.

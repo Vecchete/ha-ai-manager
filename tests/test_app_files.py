@@ -241,8 +241,9 @@ def test_the_portuguese_translation_is_not_the_english_one():
 
 def test_scripts_are_executable():
     scripts = list((APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d").glob("*/run"))
+    scripts.extend((APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d").glob("*/finish"))
     scripts.append(APP / "rootfs" / "usr" / "bin" / "ai-manager")
-    assert len(scripts) == 5
+    assert len(scripts) == 7
     for script in scripts:
         assert os.access(script, os.X_OK), script
 
@@ -655,7 +656,8 @@ def test_no_invisible_characters():
 
 def test_the_services():
     rc = APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d"
-    assert {p.name for p in rc.iterdir()} == {"ai-manager", "init-ai-manager", "nginx", "ttyd", "user"}
+    assert {p.name for p in rc.iterdir()} == {"ai-manager", "init-ai-manager", "nginx", "supervisor-door", "ttyd",
+                                             "user"}
     assert (rc / "init-ai-manager" / "type").read_text(encoding="utf-8").strip() == "oneshot"
     assert (rc / "ai-manager" / "type").read_text(encoding="utf-8").strip() == "longrun"
     # Home Assistant's base images set no limit for starting the services: the oneshot has no timeout file
@@ -668,6 +670,28 @@ def test_the_services():
     for name in ("ai-manager", "nginx", "ttyd"):
         assert (rc / name / "dependencies.d" / "init-ai-manager").exists(), name
         assert (rc / "user" / "contents.d" / name).exists(), name
+
+
+def test_the_door_to_the_supervisor():
+    s6 = APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d"
+    door = s6 / "supervisor-door"
+    assert (door / "type").read_text(encoding="utf-8").strip() == "longrun"
+    assert (door / "dependencies.d" / "base").exists() and (s6 / "user" / "contents.d" / "supervisor-door").exists()
+    # The boot asks the Supervisor first thing: the door is open, or has given up, before it runs.
+    assert (s6 / "init-ai-manager" / "dependencies.d" / "supervisor-door").exists()
+    assert (door / "notification-fd").read_text(encoding="utf-8").strip() == "3"
+    run = (door / "run").read_text(encoding="utf-8")
+    assert run.startswith("#!/command/with-contenv bash") and "exec nginx" in run and "sleep 15" in run
+    finish = (door / "finish").read_text(encoding="utf-8")
+    assert 'kill -9 -- "-$4"' in finish and "aim_door.py close" in finish
+    for script in (door / "run", door / "finish"):
+        assert os.access(script, os.X_OK), script.name
+    conf = (APP / "rootfs" / "etc" / "nginx" / "supervisor-door.conf").read_text(encoding="utf-8")
+    # Nothing of one start in the file every start shares, and no log that would note who called what.
+    assert "include /run/ai-manager-door/ways.conf;" in conf and "Bearer" not in conf and "access_log off;" in conf
+    for folder in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
+        assert f"{folder}_temp_path /run/ai-manager-door/" in conf, folder
+    assert '"$(dirname "$0")/smoke_door.sh" "$image"' in (ROOT / "tests" / "smoke_image.sh").read_text(encoding="utf-8")
 
 
 def test_the_command_runs_the_checkout_as_the_agent():

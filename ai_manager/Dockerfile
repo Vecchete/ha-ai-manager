@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.14.1
+ARG BUILD_VERSION=0.15.0
 ARG TTYD_VERSION=1.7.7
 ARG GH_VERSION=2.107.0
 
@@ -105,8 +105,9 @@ RUN useradd --uid 1000 --user-group --home-dir /data/home --no-create-home --she
 
 COPY rootfs /
 
-RUN chmod 0755 /usr/bin/ai-manager /etc/s6-overlay/s6-rc.d/*/run \
-    && python3 /usr/lib/ai-manager-boot/aim_boot.py --help > /dev/null
+RUN chmod 0755 /usr/bin/ai-manager /etc/s6-overlay/s6-rc.d/*/run /etc/s6-overlay/s6-rc.d/*/finish \
+    && python3 /usr/lib/ai-manager-boot/aim_boot.py --help > /dev/null \
+    && python3 /usr/lib/ai-manager-boot/aim_door.py build-check
 
 # The container's command: what Home Assistant sends to the app's standard input, passed on to AI Manager.
 CMD ["/usr/bin/python3", "/usr/lib/ai-manager-boot/aim_stdin.py"]
