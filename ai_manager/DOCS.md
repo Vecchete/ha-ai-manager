@@ -84,6 +84,10 @@ AI Manager has no server of its own.
 
 [![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
+Never installed an app before? [Step by step, with pictures](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md)
+shows every click. An AI chat such as ChatGPT, Claude or Gemini can take you through it: that page has the text to
+paste.
+
 Do all eight steps, in this order. None is optional: the agents count on every one of them, and only a person can do
 them.
 
@@ -146,10 +150,13 @@ Make the token in four steps:
 
 1. Sign in to GitHub, or make a free account.
 2. Open
-   [this link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key).
-   It fills in the name and the three rights.
-3. Under **Expiration**, choose **No expiration**, or a date you will remember. Press **Generate token**.
+   [this link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none).
+   Everything is filled in: the name, the three rights and **No expiration**. If **Expiration** shows a date, choose
+   **No expiration** yourself. GitHub warns about it. It is fine here, since AI Manager needs the token every day.
+3. Press **Generate token** at the end of the page.
 4. Copy the token and paste it into **GitHub token** in the app's **Configuration** tab. GitHub shows it only once.
+
+The same link is on the app's **Info** tab: **Make your GitHub token**.
 
 | Right | Why AI Manager needs it |
 |---|---|
@@ -157,11 +164,13 @@ Make the token in four steps:
 | `read:org` | GitHub's own command line tool asks for it before it signs in |
 | `admin:public_key` | Puts the agents' SSH key for Git on your account |
 
-A fine-grained token works too. Give it all repositories, with **Administration** and **Contents** set to read and
-write, and the account permission **Git SSH keys**.
+A fine-grained token works too, when you make it for your own account and not for an organization. Give it all
+repositories, with **Administration** and **Contents** set to read and write, and the account permission **Git SSH
+keys**, read and write too.
 
 **A new install checks the token first.** When GitHub refuses it or a right is missing, AI Manager does not start.
-Its log and a notification say what to do. An install that already runs is never stopped for it.
+Its log and a notification say what to do, for everything that is missing at once. An install that already runs is
+never stopped for it.
 
 **When the token ends**, AI Manager warns you 14 days before, on its page and in Home Assistant. It also tells you when
 GitHub refuses the token, because it was mistyped or revoked. Without a good token it keeps running, but `my-house` is

@@ -159,12 +159,6 @@ def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
     if why == "not reached":
         return ("The first start downloads AI Manager from GitHub, and GitHub did not answer.",
                 ["Check this machine's internet connection.", "On the {info}, press **Start**."], "", False)
-    if why == "both":  # Protection mode is on, and there is no key
-        last = WITHOUT_ONE if not key else "" if key.startswith("aim_") else PERSONAL
-        return ("AI Manager needs two things before its first start: your **AI Manager key**, and **Protection mode** "
-                "off.", [OPEN_CONFIGURATION, PASTE_AGAIN if key else PASTE,
-                         "On the **Info** tab, under **Controls**, turn **Protection mode** off.", "Press **Start**."],
-                last, True)
     if why == "updates no key":
         return ("AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
                 f"{GOES_ON}, but {STAYS}",
@@ -180,12 +174,16 @@ def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
 GITHUB_NOTICE_ID = "ai_manager_github_rights"
 ABOUT_TOKEN = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-github-token"
 ABOUT_TOKEN_WORDS = "About the token"
-NEW_TOKEN = "https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key"
+# GitHub's page for a new token, with the name, the rights and "No expiration" filled in.
+NEW_TOKEN = ("https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key"
+             "&default_expires_at=none")
 TOKENS = "https://github.com/settings/tokens"
 FINE_GRAINED_TOKENS = "https://github.com/settings/personal-access-tokens"
 TOKEN_REFUSED = "GitHub does not accept your **GitHub token**. It is mistyped, has ended or was deleted."
-TOKEN_IS_THE_KEY = "What is in **GitHub token** is an AI Manager key. That one goes into the field above it."
-NO_KEY_TOO = "The **AI Manager key** is missing or not whole too. It goes into the {configuration}."
+TOKEN_IS_THE_KEY = ("What is in **GitHub token** is an AI Manager key. That one goes into **AI Manager key**, the field "
+                    "above it.")
+MAKE_ONE = (f"[this page of GitHub]({NEW_TOKEN}) has everything filled in. Press **Generate token** at its end and "
+            "copy the token.")
 SAME_TOKEN = "The token stays the same, so you don't have to paste it again."
 # After steps on GitHub's pages, so with the way back.
 START_THERE = "On the {info}, press **Start**. The first start takes about ten minutes."
@@ -194,44 +192,89 @@ RIGHT_NAMES = {"classic": {"repository": "repo", "ssh key": "admin:public_key"},
                "fine-grained": {"repository": "Administration", "ssh key": "Git SSH keys"}}
 RIGHT_USES = {"repository": "to make your private repository my-house",
               "ssh key": "to put the agents' SSH key on your account"}
-FINE_GRAINED_STEPS = {
-    "repository": "Give it all repositories, and set **Administration** and **Contents** to read and write.",
-    "ssh key": "Under the account permissions, set **Git SSH keys** to read and write."}
+PROTECTION_OFF = "On the {info}, under **Controls**, turn **Protection mode** off."
 # A Markdown link to a page of the web, which the log shows as its words with the address below them.
 WEB_LINK = re.compile(r"\[([^\]]+)\]\((https://[^)]+)\)")
 
 
-def token_message(why: str, missing: tuple[str, ...], no_key: bool) -> tuple[str, list[str], str]:
-    """What is wrong with the GitHub token, the steps and a last sentence. *why* is "refused", "key in the field", or
-    the kind of the token that lacks the rights *missing*. *no_key* adds that the AI Manager key is wanted too."""
-    last = NO_KEY_TOO if no_key else ""
+def token_message(why: str, missing: tuple[str, ...]) -> tuple[str, str, list[str], list[str]]:
+    """What is wrong with the GitHub token, what AI Manager needs instead, what to do on GitHub's pages and what in the
+    app's Configuration tab. *why* is "refused", "key in the field", or the kind of the token that lacks the rights
+    *missing*."""
     if why == "refused":
-        return (TOKEN_REFUSED, [
-            f"Make a new token on [this page of GitHub]({NEW_TOKEN}). It fills in the name and the three rights. Copy "
-            "the token.", "Open the {configuration}. Clear **GitHub token**, paste the new one and press **Save**.",
-            START], last)
+        return (TOKEN_REFUSED, "a **GitHub token** that GitHub accepts",
+                [f"Copy your token again, the whole line. If you no longer have it, make a new one: {MAKE_ONE}"],
+                ["Clear **GitHub token** and paste the token."])
     if why == "key in the field":
-        return (TOKEN_IS_THE_KEY, [
-            "Open the {configuration}. Clear **GitHub token**, paste your GitHub token and press **Save**.", START], last)
+        # For every such case, the two fields swapped too.
+        return (TOKEN_IS_THE_KEY, "your **GitHub token** in its own field",
+                [f"If you have no GitHub token yet, make one: {MAKE_ONE}"],
+                ["Clear **AI Manager key** and **GitHub token**.", "Paste the key, the whole line from aim_ on, into "
+                 "**AI Manager key**, and your GitHub token into **GitHub token**."])
     names = " and ".join(f"**{RIGHT_NAMES[why][right]}**" for right in missing)
-    count, them = ("a right", "it") if len(missing) == 1 else ("two rights", "them")
+    count, right, them = ("a right", "right", "it") if len(missing) == 1 else ("two rights", "rights", "them")
     opening = (f"Your **GitHub token** lacks {count}: {names}. AI Manager needs {them} "
-               f"{' and '.join(RIGHT_USES[right] for right in missing)}.")
+               f"{' and '.join(RIGHT_USES[one] for one in missing)}.")
     if why == "classic":
         steps = [f"Open [your tokens on GitHub]({TOKENS}) and choose the one you gave to AI Manager.",
-                 f"Tick {names} and save. {SAME_TOKEN}"]
+                 f"Tick {names} and press **Update token** at the end of the page. {SAME_TOKEN}"]
     else:
         steps = [f"Open [your fine-grained tokens on GitHub]({FINE_GRAINED_TOKENS}) and edit the one you gave to AI "
-                 "Manager.", " ".join([*(FINE_GRAINED_STEPS[right] for right in missing), f"Save it. {SAME_TOKEN}"])]
-    return opening, [*steps, START_THERE], last
+                 "Manager."]
+        if "repository" in missing:
+            keys = ", and under the account permissions **Git SSH keys** too" if "ssh key" in missing else ""
+            steps += ["Under **Repository access**, choose **All repositories**.",
+                      f"Set **Administration** and **Contents** to **Read and write**{keys}."]
+        else:
+            steps.append("Under the account permissions, set **Git SSH keys** to **Read and write**.")
+        steps.append(f"Save it. {SAME_TOKEN}")
+    return opening, f"the {right} {names} for your **GitHub token**", steps, []
 
 
-def token_notification(why: str, missing: tuple[str, ...], no_key: bool, slug: str) -> str:
-    return in_markdown(slug, *token_message(why, missing, no_key), f"[{ABOUT_TOKEN_WORDS}]({ABOUT_TOKEN})")
+def start_message(key: str | None, token: tuple[str, tuple[str, ...]] | None,
+                  protected: bool) -> tuple[str, list[str], str, list[tuple[str, str]]]:
+    """Why a new install does not start, all of it at once, so that it is not refused once for each: what is wrong, the
+    steps, a last sentence and the links. *key* is what the field of the AI Manager key holds when that is no whole key,
+    else None. *token* is what token_rights says, or None. *protected* is whether Protection mode is on."""
+    opening, last = "", ""
+    things: list[str] = []
+    steps: list[str] = []
+    fields: list[str] = []
+    links: list[tuple[str, str]] = []
+    if key is not None and not (token and token[0] == "key in the field"):  # those steps are about both fields
+        things.append("your **AI Manager key**")
+        fields.append("Clear **AI Manager key**, copy your key again, the whole line, and paste it." if key else
+                      "Paste your key into **AI Manager key**, the whole line from aim_ on.")
+        last = WITHOUT_ONE if not key else "" if key.startswith("aim_") else PERSONAL
+        links.append((ABOUT_WORDS, ABOUT_KEY))
+    if token:
+        opening, thing, steps, in_the_tab = token_message(*token)
+        things.append(thing)
+        fields += in_the_tab
+        links.append((ABOUT_TOKEN_WORDS, ABOUT_TOKEN))
+    if protected:
+        things.append("**Protection mode** off")
+    if len(things) > 1:
+        opening = (f"AI Manager needs {'two' if len(things) == 2 else 'three'} things before its first start: "
+                   f"{', '.join(things[:-1])}, and {things[-1]}.")
+    if fields:
+        steps = [*steps, f"Open the {{configuration}}. {fields[0]}", *fields[1:]]
+        steps[-1] += " Press **Save**."
+    if protected:
+        steps = [*steps, PROTECTION_OFF, "Press **Start**. The first start takes about ten minutes."]
+    else:
+        steps = [*steps, START if fields else START_THERE]
+    return opening, steps, last, links
 
 
-def token_page(why: str, missing: tuple[str, ...], no_key: bool) -> str:
-    return in_the_log(*token_message(why, missing, no_key), [f"{ABOUT_TOKEN_WORDS}:", ABOUT_TOKEN])
+def start_notification(key: str | None, token: tuple[str, tuple[str, ...]] | None, protected: bool, slug: str) -> str:
+    opening, steps, last, links = start_message(key, token, protected)
+    return in_markdown(slug, opening, steps, last, " ".join(f"[{words}]({address})" for words, address in links))
+
+
+def start_page(key: str | None, token: tuple[str, tuple[str, ...]] | None, protected: bool) -> str:
+    opening, steps, last, links = start_message(key, token, protected)
+    return in_the_log(opening, steps, last, [line for words, address in links for line in (f"{words}:", address)])
 
 
 def key_notification(why: str, slug: str, key: str = "") -> str:
@@ -453,7 +496,8 @@ class Boot:
             with urllib.request.urlopen(request, timeout=15) as answer:
                 return answer.status, answer.headers, answer.read()
         except urllib.error.HTTPError as err:
-            return err.code, err.headers, b""
+            with err:
+                return err.code, err.headers, err.read()
 
     def token_rights(self, token: str) -> tuple[str, tuple[str, ...]] | None:
         """What GitHub says is wrong with *token*, as token_message takes it, or None."""
@@ -474,18 +518,18 @@ class Boot:
             # the right first.
             kind = "fine-grained"
             missing = [right for right, path in (("repository", "/user/repos"), ("ssh key", "/user/keys"))
-                       if self.lacks(*self.ask_github(path, token, b"{}"))]
+                       if self.lacks(self.ask_github(path, token, b"{}"))]
             # Somebody who installs again has the repository already, and nothing has to be made.
             if "repository" in missing and self.reaches_my_house(account, token):
                 missing.remove("repository")
         return (kind, tuple(missing)) if missing else None
 
     @staticmethod
-    def lacks(status: int, headers: Any, _text: bytes) -> bool:
-        """Whether an answer says that the right is missing. GitHub says 403 too when it got too many requests, and
-        then names that in its headers."""
-        limited = headers.get("Retry-After") is not None or headers.get("X-RateLimit-Remaining") == "0"
-        return status in (403, 404) and not limited
+    def lacks(answer: tuple[int, Any, bytes]) -> bool:
+        """Whether an answer says that the right is missing, in the words GitHub documents for it. It says 403 for too
+        many requests too."""
+        status, _headers, text = answer
+        return status == 403 and b"resource not accessible" in text.lower()
 
     def reaches_my_house(self, account: bytes, token: str) -> bool:
         """Whether *token* reaches the repository my-house of its account, which *account* describes."""
@@ -495,9 +539,9 @@ class Boot:
             return False
         return self.ask_github(f"/repos/{urllib.parse.quote(login)}/my-house", token)[0] == 200
 
-    def check_token(self) -> tuple[str, tuple[str, ...]] | None:
+    def check_token(self, wait: bool = True) -> tuple[str, tuple[str, ...]] | None:
         """Why a new install must not start with the GitHub token of the options, or None. Nothing of the token is
-        ever logged."""
+        ever logged. *wait* asks again for a while when GitHub does not answer."""
         token = str(self.options().get("github_token") or "").strip()
         if not token:
             return None
@@ -506,7 +550,7 @@ class Boot:
         # Nothing else can be a token, and the error about such a header would repeat it.
         if not re.fullmatch(r"[!-~]+", token):
             return "refused", ()
-        end = time.monotonic() + self.retry_for
+        end = time.monotonic() + (self.retry_for if wait else 0)
         while True:
             try:
                 return self.token_rights(token)
@@ -1008,23 +1052,21 @@ class Boot:
 
     def run(self, token: str = "") -> int:
         # Before anything in /data is written.
-        if not self.system_open(token):
+        protected = not self.system_open(token)
+        # Only a new install is asked for its token: one that ran before is never stopped for it.
+        new = self.step("the last start", self.new_install)
+        wrong = self.step("the GitHub token", lambda: self.check_token(wait=not protected)) if new else None
+        if protected or wrong:
             key = self.key_text()
-            if SERVICE_KEY.fullmatch(key) or self.usable_checkout():
+            no_key = None if SERVICE_KEY.fullmatch(key) or self.usable_checkout() else key
+            if wrong or no_key is not None:
+                self.refuse(token, start_page(no_key, wrong, protected), NOTICE_ID if protected else GITHUB_NOTICE_ID,
+                            lambda slug: start_notification(no_key, wrong, protected, slug))
+            else:
                 self.refuse(token, REFUSAL, NOTICE_ID, notice)
-            else:  # both things in one text, so that a new install is not refused twice
-                self.refuse(token, key_page("both", key), NOTICE_ID,
-                            lambda slug: key_notification("both", slug, key))
             return 1
         self.take_back_notice(token, NOTICE_ID)
-        # Only a new install is asked for its token: one that ran before is never stopped for it.
-        if self.step("the last start", self.new_install):
-            wrong = self.step("the GitHub token", self.check_token)
-            if wrong:
-                no_key = not SERVICE_KEY.fullmatch(self.key_text())
-                self.refuse(token, token_page(*wrong, no_key), GITHUB_NOTICE_ID,
-                            lambda slug: token_notification(*wrong, no_key, slug))
-                return 1
+        if new:
             self.take_back_notice(token, GITHUB_NOTICE_ID)
         self.step("the /data layout", self.layout)
         self.step("the old files", self.forget_old)

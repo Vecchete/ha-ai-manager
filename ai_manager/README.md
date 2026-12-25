@@ -11,6 +11,13 @@ Please don't ask for one, and don't install the app without one.
 
 [![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
+[**Make your GitHub token**](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none):
+GitHub opens with everything filled in. Press **Generate token** at the end of the page, copy the token and paste it
+into the **Configuration** tab.
+
+The installation has **eight steps**, and only you can do them:
+[step by step, with pictures](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md), also for an AI chat that helps you.
+
 **You need**
 
 - An **AI Manager key**, sent to you personally.
@@ -26,5 +33,4 @@ itself, without asking first: turning **Protection mode** off for this app is a 
 does not start without it. What they read while they work goes to the maker of the agent. 20 ports are open on your home
 network without a password, and you can close them. AI Manager costs nothing, the maker charges what it charges.
 
-The installation has **eight steps**, and only you can do them. The **Documentation** tab has them, with what the app
-may do and how to remove it.
+The **Documentation** tab says what the app may do and how to remove it.

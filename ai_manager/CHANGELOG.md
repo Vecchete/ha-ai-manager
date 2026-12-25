@@ -3,8 +3,12 @@
 ## 0.12.0
 
 - A new install checks your **GitHub token** before anything else. When GitHub does not accept it, or a right is
-  missing, AI Manager does not start, and its log and a notification say what to do. An install that already runs is
-  never stopped for it.
+  missing, AI Manager does not start, and its log and a notification say what to do. When the key or Protection mode is
+  wrong too, they name everything at once. An install that already runs is never stopped for the token.
+- The link for the token opens GitHub with everything filled in, **No expiration** too, and it is on the app's **Info**
+  tab: **Make your GitHub token**.
+- New: [Set up AI Manager, step by step](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md), with
+  pictures of every step, and a page that lets an AI chat such as ChatGPT, Claude or Gemini take you through it.
 - **Chat** says when there is no AI account yet, and leads you to the page where you add one.
 
 ## 0.11.1

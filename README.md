@@ -57,6 +57,9 @@ GitHub. [The documentation](ai_manager/DOCS.md#what-leaves-your-house) lists all
 
 [![Add the repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager)
 
+**Never installed an app before?** [Step by step, with pictures](docs/step-by-step.md) shows every click. An AI chat such
+as ChatGPT, Claude or Gemini can take you through it: that page has the text to paste.
+
 Do all eight steps, in this order. None is optional.
 
 1. Press the button, or add `https://github.com/Vecchete/ha-ai-manager` in **Settings > Apps > App store >
@@ -69,10 +72,11 @@ Do all eight steps, in this order. None is optional.
    With the token, AI Manager makes one **private repository, `my-house`**, on your own GitHub account: the main place
    for what it knows about your house, your own rules for the agents, your scripts, and passwords encrypted with a key
    that only your machine has.
-   [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
-   fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
-   the agents' SSH key. A new install does not start when one it needs is missing, and says which. The token also sets
-   up Git for your agents, so there is nothing else to fill in.
+   [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none)
+   opens GitHub with everything filled in, so you only press **Generate token** and copy the token: `repo` for that
+   repository, `read:org` for GitHub's sign-in tool, `admin:public_key` for the agents' SSH key, and **No
+   expiration**. A new install does not start when a right it needs is missing, and says which. The token also sets up
+   Git for your agents, so there is nothing else to fill in.
 4. On the **Info** tab, turn **Protection mode** off. AI Manager does not start while it is on. This gives the agents
    the operating system under Home Assistant. It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
 5. In the same place, turn **Auto update** and **Show in sidebar** on.

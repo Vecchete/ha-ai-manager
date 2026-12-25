@@ -113,8 +113,8 @@ def test_the_smoke_test_waits_for_sentences_the_app_writes():
     text = (ROOT / "tests" / "smoke_image.sh").read_text(encoding="utf-8")
     awaited = re.findall(r'(?m)^(?:closed|(?:until_true \d+ )?logged "\$name(?:-\w+)?") "([^"]+)"', text)
     assert len(awaited) == 7, awaited
-    pages = [aim_boot.REFUSAL, *(aim_boot.key_page(why, key) for why in ("both", *aim_boot.NO_SERVICE) for key in ("", "aim_")),
-             aim_boot.token_page("refused", (), False)]
+    pages = [aim_boot.REFUSAL, *(aim_boot.key_page(why, key) for why in aim_boot.NO_SERVICE for key in ("", "aim_")),
+             aim_boot.start_page("", None, True), aim_boot.start_page(None, ("refused", ()), False)]
     # logged() reads the log line by line.
     lines = [line for page in pages for line in page.splitlines()]
     lines += (BOOT / "aim_stdin.py").read_text(encoding="utf-8").splitlines()

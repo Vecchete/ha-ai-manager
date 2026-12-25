@@ -10,7 +10,8 @@ from conftest import APP, ROOT
 PAGES = {name: (ROOT / name).read_text(encoding="utf-8")
          for name in ("README.md", "ai_manager/README.md", "ai_manager/DOCS.md", "ai_manager/CHANGELOG.md")}
 DOCS = PAGES["ai_manager/DOCS.md"]
-TOKEN_LINK = "https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key"
+TOKEN_LINK = ("https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key"
+              "&default_expires_at=none")
 ADD_LINK = ("https://my.home-assistant.io/redirect/supervisor_add_addon_repository/"
             "?repository_url=https%3A%2F%2Fgithub.com%2FVecchete%2Fha-ai-manager")
 
@@ -47,20 +48,21 @@ def test_the_repository_can_be_added_with_one_click(name):
 
 
 def test_the_token_is_asked_for_with_the_same_rights_everywhere():
-    """The link fills them in. It stands on every page that asks for the token. The field shows no links, so its text
-    has no address: it names the rights and says where the link is."""
+    """The link fills them in, and No expiration. It stands on every page that asks for the token. Home Assistant shows
+    the text of a field as it is: nothing in it can be pressed, and an address runs out of the page on a phone. So that
+    text says where the link is, on the tab beside it, and stays short: what the rights are for is in the
+    documentation."""
     pages, fields = [PAGES["README.md"], DOCS], []
-    for language, where in (
-            ("en", "The Documentation tab has a link that opens GitHub with the three rights filled in: repo (your private "
-                   "repository)"),
-            ("pt-BR", "A aba Documentação tem um link que abre o GitHub com os três direitos já preenchidos: repo (o seu "
-                      "repositório privado)")):
+    link = "Make your GitHub token"
+    assert f"[**{link}**]({TOKEN_LINK})" in PAGES["ai_manager/README.md"], "the Info tab"
+    for language, where in (("en", f"open the Info tab and press {link}"),
+                            ("pt-BR", f"abra a aba Info e clique em {link}")):
         translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
         fields.append(translations["configuration"]["github_token"]["description"])
         assert where in fields[-1] and "://" not in fields[-1]
+        assert "my-house" in fields[-1] and len(fields[-1]) < 480
     for text in pages:
         assert TOKEN_LINK in text
-    for text in pages + fields:
         for words in ("my-house", "repo", "read:org", "admin:public_key"):
             assert words in text, words
         assert "`workflow`" not in text and ",workflow" not in text
@@ -288,12 +290,8 @@ def test_it_is_said_that_the_app_needs_both(name, words):
     assert words in said and "without either of them" not in said
 
 
-def test_the_passwords_key_is_said_the_same_way_in_the_readme_and_in_the_fields():
+def test_the_readme_says_what_the_passwords_are_encrypted_with():
     assert "encrypted with a key that only your machine has" in " ".join(PAGES["README.md"].split())
-    for language, words in (("en", "encrypted with a key that only this machine has"),
-                            ("pt-BR", "criptografadas com uma chave que só esta máquina tem")):
-        translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
-        assert words in translations["configuration"]["github_token"]["description"], language
 
 
 @pytest.mark.parametrize("name", PAGES)
@@ -343,10 +341,6 @@ def test_it_is_said_that_a_new_install_checks_the_token_and_fills_in_git():
         assert words in token, words
     assert "fills both in at its first start, from your GitHub token" in " ".join(section("Agents and accounts").split())
     assert "GitHub token is refused or lacks a right" in " ".join(section("Problems").split())
-    for language, words in (("en", "A new install also does not start when a right of the token is missing."),
-                            ("pt-BR", "Uma instalação nova também não inicia se faltar algum direito no token.")):
-        translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
-        assert words in translations["configuration"]["github_token"]["description"], language
 
 
 def test_the_token_says_what_it_makes_and_what_its_end_means():
@@ -418,4 +412,4 @@ def test_no_history_and_no_dashes_as_punctuation(name):
 
 
 def test_the_app_stores_page_is_half_a_page():
-    assert len(PAGES["ai_manager/README.md"].splitlines()) <= 30
+    assert len(PAGES["ai_manager/README.md"].splitlines()) <= 36

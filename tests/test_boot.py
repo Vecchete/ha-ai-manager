@@ -60,26 +60,25 @@ API = {}
 def api(monkeypatch):
     """GitHub's interface on this machine. *user* is the status of GET /user and *scopes* its X-OAuth-Scopes header,
     missing with None. *repos* and *keys* are the statuses of the two empty questions, *house* that of the account's
-    my-house, *limited* the headers of every answer but the first. A classic token with every right and no my-house yet,
-    unless a test says otherwise."""
+    my-house, *says* the message of a refusal. A classic token with every right and no my-house yet, unless a test says
+    otherwise."""
     said = SimpleNamespace(user=200, scopes="repo, read:org, admin:public_key", repos=422, keys=422, house=404,
-                           limited={}, asked=[], headers=[])
+                           says="Resource not accessible by personal access token", asked=[], headers=[])
 
     class Handler(BaseHTTPRequestHandler):
         def answer(self):
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
             said.asked.append((self.command, self.path, body))
             said.headers.append(dict(self.headers))
-            self.send_response({"/user": said.user, "/user/repos": said.repos, "/user/keys": said.keys,
-                                "/repos/somebody/my-house": said.house}[self.path])
+            status = {"/user": said.user, "/user/repos": said.repos, "/user/keys": said.keys,
+                      "/repos/somebody/my-house": said.house}[self.path]
+            self.send_response(status)
             if self.path == "/user" and said.scopes is not None:
                 self.send_header("X-OAuth-Scopes", said.scopes)
-            for name, value in ({} if self.path == "/user" else said.limited).items():
-                self.send_header(name, value)
-            account = b'{"login": "somebody"}' if self.path == "/user" else b""
-            self.send_header("Content-Length", str(len(account)))
+            text = json.dumps({"message": said.says} if status == 403 else {"login": "somebody"}).encode()
+            self.send_header("Content-Length", str(len(text)))
             self.end_headers()
-            self.wfile.write(account)
+            self.wfile.write(text)
 
         do_GET = do_POST = answer
 
@@ -708,18 +707,6 @@ RESTART = "3. Press **Restart** when no agent is working. AI Manager then update
     ("not reached", "", ["The first start downloads AI Manager from GitHub, and GitHub did not answer.", "",
                          "1. Check this machine's internet connection.",
                          "2. On the [Info tab of AI Manager](/config/app/x_ai/info), press **Start**."]),
-    ("both", "", ["AI Manager needs two things before its first start: your **AI Manager key**, and **Protection "
-                  "mode** off.", "", CONFIGURATION, PASTE,
-                  "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.", "4. Press **Start**.",
-                  "", f"{WITHOUT_ONE} {HOW}"]),
-    ("both", "ghp_" + "x" * 36, ["AI Manager needs two things before its first start: your **AI Manager key**, and "
-                                 "**Protection mode** off.", "", CONFIGURATION, AGAIN,
-                                 "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.",
-                                 "4. Press **Start**.", "", f"{PERSONAL} {HOW}"]),
-    ("both", "aim_short", ["AI Manager needs two things before its first start: your **AI Manager key**, and "
-                           "**Protection mode** off.", "", CONFIGURATION, AGAIN,
-                           "3. On the **Info** tab, under **Controls**, turn **Protection mode** off.",
-                           "4. Press **Start**.", "", HOW]),
     ("updates no key", "", ["AI Manager now needs an **AI Manager key** to update itself, and this install has none. "
                             "Everything keeps working and your AI tools still update, but " + STAYS, "", CONFIGURATION,
                             "2. Paste your key into **AI Manager key** and press **Save**.", RESTART, "",
@@ -755,10 +742,11 @@ def test_the_words_of_each_message(why, key, words):
 
 
 def test_no_message_says_how_to_get_a_key():
-    for why in ("both", "updates no key", "updates refused", *aim_boot.NO_SERVICE):
-        for key in ("", "aim_short", "ghp_" + "x" * 36, KEY):
-            said = " ".join((aim_boot.key_notification(why, "x_ai", key) + aim_boot.key_page(why, key)).split())
-            assert not re.search(r"(?i)how to get|get a key|you need a new one", said), (why, key)
+    for key in ("", "aim_short", "ghp_" + "x" * 36, KEY):
+        texts = [aim_boot.key_notification(why, "x_ai", key) + aim_boot.key_page(why, key)
+                 for why in ("updates no key", "updates refused", *aim_boot.NO_SERVICE)]
+        for text in [*texts, aim_boot.start_notification(key, None, True, "x_ai")]:
+            assert not re.search(r"(?i)how to get|get a key|you need a new one", " ".join(text.split())), (text, key)
 
 
 @pytest.mark.parametrize("key, says", [("aim_short", "This one has 9."), ("the wrong field " + "x" * 40,
@@ -854,13 +842,13 @@ def started(boot, tmp_path):
     return boot.run("tok") == 0 and (tmp_path / "args").is_file() and not boot.problems
 
 
-def refused(boot, why, missing=(), no_key=False):
+def refused(boot, why, missing=(), key=None):
     """The boot ends, says these words in both places, and leaves /data as it was."""
     assert boot.run("tok") == 1
     assert [path.name for path in boot.data.iterdir()] == ["options.json"]
-    assert "\n".join(boot.lines) == aim_boot.token_page(why, missing, no_key)
+    assert "\n".join(boot.lines) == aim_boot.start_page(key, (why, missing), False)
     assert told(boot) == [{"notification_id": RIGHTS, "title": "AI Manager did not start",
-                           "message": aim_boot.token_notification(why, missing, no_key, "x_ai")}]
+                           "message": aim_boot.start_notification(key, (why, missing), False, "x_ai")}]
 
 
 @pytest.mark.parametrize("scopes", ["repo, read:org, admin:public_key", "repo, admin:public_key",
@@ -890,16 +878,15 @@ MY_HOUSE = ("GET", "/repos/somebody/my-house", "")
 
 
 @pytest.mark.parametrize("repos, keys, missing", [
-    (403, 422, ("repository",)), (422, 404, ("ssh key",)), (404, 403, ("repository", "ssh key"))])
+    (403, 422, ("repository",)), (422, 403, ("ssh key",)), (403, 403, ("repository", "ssh key"))])
 def test_a_fine_grained_token_without_a_right_is_refused(tmp_path, service, monkeypatch, api, repos, keys, missing):
     api.scopes, api.repos, api.keys = None, repos, keys
     refused(token_boot(tmp_path, service, monkeypatch, token=FINE), "fine-grained", missing)
     assert api.asked == TWO_QUESTIONS + ([MY_HOUSE] if "repository" in missing else [])
 
 
-@pytest.mark.parametrize("repos", [403, 404])
-def test_a_token_that_reaches_my_house_needs_no_right_to_make_repositories(tmp_path, service, monkeypatch, api, repos):
-    api.scopes, api.repos, api.house = None, repos, 200
+def test_a_token_that_reaches_my_house_needs_no_right_to_make_repositories(tmp_path, service, monkeypatch, api):
+    api.scopes, api.repos, api.house = None, 403, 200
     assert started(token_boot(tmp_path, service, monkeypatch, token=FINE), tmp_path)
     assert api.asked == [*TWO_QUESTIONS, MY_HOUSE]
 
@@ -909,14 +896,15 @@ def test_my_house_does_not_stand_in_for_the_right_to_the_key(tmp_path, service, 
     refused(token_boot(tmp_path, service, monkeypatch, token=FINE), "fine-grained", ("ssh key",))
 
 
-@pytest.mark.parametrize("limited", [{"Retry-After": "60"}, {"X-RateLimit-Remaining": "0"}])
-def test_too_many_requests_are_not_a_missing_right(tmp_path, service, monkeypatch, api, limited):
-    api.scopes, api.repos, api.keys, api.limited = None, 403, 403, limited
+@pytest.mark.parametrize("says", ["You have exceeded a secondary rate limit.", ""])
+def test_a_refusal_for_another_reason_is_no_missing_right(tmp_path, service, monkeypatch, api, says):
+    """GitHub says 403 for too many requests too, often with nothing but its message to tell them apart."""
+    api.scopes, api.repos, api.keys, api.says = None, 403, 403, says
     assert started(token_boot(tmp_path, service, monkeypatch, token=FINE), tmp_path)
     assert api.asked == TWO_QUESTIONS
 
 
-@pytest.mark.parametrize("status", [422, 201, 500])
+@pytest.mark.parametrize("status", [422, 201, 404, 429, 500])
 def test_a_fine_grained_token_with_both_rights_starts(tmp_path, service, monkeypatch, api, status):
     api.scopes, api.repos, api.keys = None, status, status
     assert started(token_boot(tmp_path, service, monkeypatch, token=FINE), tmp_path)
@@ -954,9 +942,28 @@ def test_an_empty_token_is_not_checked(tmp_path, service, monkeypatch, api, toke
 def test_a_refused_token_names_a_missing_key_too(tmp_path, service, monkeypatch, api, key):
     api.user = 401
     boot = token_boot(tmp_path, service, monkeypatch, key=key)
-    refused(boot, "refused", no_key=True)
-    assert ("The **AI Manager key** is missing or not whole too. It goes into the [Configuration tab of AI Manager]"
-            "(/config/app/x_ai/config).") in told(boot)[0]["message"]
+    refused(boot, "refused", key=key)
+    assert "your **AI Manager key**, and a **GitHub token** that GitHub accepts." in told(boot)[0]["message"]
+
+
+@pytest.mark.parametrize("key, no_key", [(KEY, None), ("", "")])
+def test_with_protection_mode_on_the_token_is_looked_at_too(tmp_path, service, monkeypatch, api, key, no_key):
+    """One start and one list, instead of a refusal for each."""
+    api.scopes = "repo"
+    boot = token_boot(tmp_path, service, monkeypatch, key=key)
+    boot.docker_socket.unlink()
+    wrong = ("classic", ("ssh key",))
+    assert boot.run("tok") == 1 and [path.name for path in boot.data.iterdir()] == ["options.json"]
+    assert "\n".join(boot.lines) == aim_boot.start_page(no_key, wrong, True)
+    assert told(boot) == [{"notification_id": "ai_manager_protection_mode", "title": "AI Manager did not start",
+                           "message": aim_boot.start_notification(no_key, wrong, True, "x_ai")}]
+
+
+def test_with_protection_mode_on_nobody_waits_for_github(tmp_path, service, monkeypatch, api, clock):
+    boot = token_boot(tmp_path, service, monkeypatch)
+    boot.docker_socket.unlink()
+    boot.github_api = "http://127.0.0.1:1"  # nothing listens there
+    assert boot.run("tok") == 1 and boot.lines == [aim_boot.REFUSAL] and clock == []
 
 
 def test_no_answer_is_tried_again_and_then_the_start_goes_on(tmp_path, service, monkeypatch, api, clock):
@@ -1006,66 +1013,99 @@ def test_the_token_is_said_nowhere(tmp_path, service, monkeypatch, api, token, u
     assert str(len(token)) not in said
 
 
-CLASSIC_2 = "1. Open [your tokens on GitHub](https://github.com/settings/tokens) and choose the one you gave to AI Manager."
-FINE_1 = ("1. Open [your fine-grained tokens on GitHub](https://github.com/settings/personal-access-tokens) and edit "
-          "the one you gave to AI Manager.")
+TAB = "Open the [Configuration tab of AI Manager](/config/app/x_ai/config)."
+INFO = "[Info tab of AI Manager](/config/app/x_ai/info)"
+MAKE_ONE = (f"[this page of GitHub]({aim_boot.NEW_TOKEN}) has everything filled in. Press **Generate token** at its end "
+            "and copy the token.")
+COPY_AGAIN = f"Copy your token again, the whole line. If you no longer have it, make a new one: {MAKE_ONE}"
+CLASSIC_1 = "Open [your tokens on GitHub](https://github.com/settings/tokens) and choose the one you gave to AI Manager."
+FINE_1 = ("Open [your fine-grained tokens on GitHub](https://github.com/settings/personal-access-tokens) and edit the "
+          "one you gave to AI Manager.")
 ONE = "Your **GitHub token** lacks a right: "
 TWO = "Your **GitHub token** lacks two rights: "
 HOUSE = "to make your private repository my-house"
 GIT_KEY = "to put the agents' SSH key on your account"
 BOTH = f"AI Manager needs them {HOUSE} and {GIT_KEY}."
-ALL = "Give it all repositories, and set **Administration** and **Contents** to read and write."
-ACCOUNT = "Under the account permissions, set **Git SSH keys** to read and write."
-ABOUT = f"[About the token]({aim_boot.ABOUT_TOKEN})"
 SAME = "The token stays the same, so you don't have to paste it again."
-SAVE = f"Save it. {SAME}"
-BACK = "3. On the [Info tab of AI Manager](/config/app/x_ai/info), press **Start**. The first start takes about ten minutes."
+UPDATE = f"and press **Update token** at the end of the page. {SAME}"
+EVERY = "Under **Repository access**, choose **All repositories**."
+FULL = "Set **Administration** and **Contents** to **Read and write**"
+TEN = "The first start takes about ten minutes."
+THERE = f"On the {INFO}, press **Start**. {TEN}"
+HERE = f"On the **Info** tab, press **Start**. {TEN}"
+OPENED = [f"On the {INFO}, under **Controls**, turn **Protection mode** off.", f"Press **Start**. {TEN}"]
+TOKEN_HOW = f"[{aim_boot.ABOUT_TOKEN_WORDS}]({aim_boot.ABOUT_TOKEN})"
+NEEDS = "AI Manager needs two things before its first start: "
+PASTE_IT = f"{TAB} Paste your key into **AI Manager key**, the whole line from aim_ on."
+SSH = ("classic", ("ssh key",))
 
 
-@pytest.mark.parametrize("why, missing, words", [
-    ("refused", (), [
-        "GitHub does not accept your **GitHub token**. It is mistyped, has ended or was deleted.", "",
-        "1. Make a new token on [this page of GitHub](https://github.com/settings/tokens/new?description=AI%20Manager"
-        "&scopes=repo,read:org,admin:public_key). It fills in the name and the three rights. Copy the token.",
-        "2. Open the [Configuration tab of AI Manager](/config/app/x_ai/config). Clear **GitHub token**, paste the new "
-        "one and press **Save**.", START]),
-    ("key in the field", (), [
-        "What is in **GitHub token** is an AI Manager key. That one goes into the field above it.", "",
-        "1. Open the [Configuration tab of AI Manager](/config/app/x_ai/config). Clear **GitHub token**, paste your "
-        "GitHub token and press **Save**.", START.replace("3.", "2.")]),
-    ("classic", ("repository",), [
-        ONE + f"**repo**. AI Manager needs it {HOUSE}.", "", CLASSIC_2, f"2. Tick **repo** and save. {SAME}", BACK]),
-    ("classic", ("ssh key",), [
-        ONE + f"**admin:public_key**. AI Manager needs it {GIT_KEY}.", "", CLASSIC_2,
-        f"2. Tick **admin:public_key** and save. {SAME}", BACK]),
-    ("classic", ("repository", "ssh key"), [
-        TWO + f"**repo** and **admin:public_key**. {BOTH}", "", CLASSIC_2,
-        f"2. Tick **repo** and **admin:public_key** and save. {SAME}", BACK]),
-    ("fine-grained", ("repository",), [
-        ONE + f"**Administration**. AI Manager needs it {HOUSE}.", "", FINE_1, f"2. {ALL} {SAVE}", BACK]),
-    ("fine-grained", ("ssh key",), [
-        ONE + f"**Git SSH keys**. AI Manager needs it {GIT_KEY}.", "", FINE_1, f"2. {ACCOUNT} {SAVE}", BACK]),
-    ("fine-grained", ("repository", "ssh key"), [
-        TWO + f"**Administration** and **Git SSH keys**. {BOTH}", "", FINE_1, f"2. {ALL} {ACCOUNT} {SAVE}", BACK])])
-@pytest.mark.parametrize("no_key", [False, True])
-def test_the_words_about_the_token(why, missing, words, no_key):
-    tab = "[Configuration tab of AI Manager](/config/app/x_ai/config)"
-    end = f"{aim_boot.NO_KEY_TOO.format(configuration=tab)} {ABOUT}" if no_key else ABOUT
-    notice = aim_boot.token_notification(why, missing, no_key, "x_ai")
-    assert notice == "\n".join([*words, "", end])
-    assert "/config/app" not in aim_boot.token_notification(why, missing, no_key, "")
-    page = aim_boot.token_page(why, missing, no_key)
+@pytest.mark.parametrize("key, token, protected, opening, steps, end", [
+    # One thing is wrong: said in its own words.
+    (None, ("refused", ()), False,
+     "GitHub does not accept your **GitHub token**. It is mistyped, has ended or was deleted.",
+     [COPY_AGAIN, f"{TAB} Clear **GitHub token** and paste the token. Press **Save**.", HERE], TOKEN_HOW),
+    (None, ("classic", ("repository",)), False, ONE + f"**repo**. AI Manager needs it {HOUSE}.",
+     [CLASSIC_1, f"Tick **repo** {UPDATE}", THERE], TOKEN_HOW),
+    (None, SSH, False, ONE + f"**admin:public_key**. AI Manager needs it {GIT_KEY}.",
+     [CLASSIC_1, f"Tick **admin:public_key** {UPDATE}", THERE], TOKEN_HOW),
+    (None, ("classic", ("repository", "ssh key")), False, TWO + f"**repo** and **admin:public_key**. {BOTH}",
+     [CLASSIC_1, f"Tick **repo** and **admin:public_key** {UPDATE}", THERE], TOKEN_HOW),
+    (None, ("fine-grained", ("repository",)), False, ONE + f"**Administration**. AI Manager needs it {HOUSE}.",
+     [FINE_1, EVERY, f"{FULL}.", f"Save it. {SAME}", THERE], TOKEN_HOW),
+    (None, ("fine-grained", ("ssh key",)), False, ONE + f"**Git SSH keys**. AI Manager needs it {GIT_KEY}.",
+     [FINE_1, "Under the account permissions, set **Git SSH keys** to **Read and write**.", f"Save it. {SAME}", THERE],
+     TOKEN_HOW),
+    (None, ("fine-grained", ("repository", "ssh key")), False,
+     TWO + f"**Administration** and **Git SSH keys**. {BOTH}",
+     [FINE_1, EVERY, f"{FULL}, and under the account permissions **Git SSH keys** too.", f"Save it. {SAME}", THERE],
+     TOKEN_HOW),
+    # The key in the token's field: one text whatever its own field holds, so that swapped fields cost one start.
+    *[(key, ("key in the field", ()), False,
+       "What is in **GitHub token** is an AI Manager key. That one goes into **AI Manager key**, the field above it.",
+       [f"If you have no GitHub token yet, make one: {MAKE_ONE}",
+        f"{TAB} Clear **AI Manager key** and **GitHub token**.",
+        "Paste the key, the whole line from aim_ on, into **AI Manager key**, and your GitHub token into **GitHub "
+        "token**. Press **Save**.", HERE], TOKEN_HOW) for key in (None, "", TOKEN)],
+    # More than one: all of it in one list.
+    ("", None, True, NEEDS + "your **AI Manager key**, and **Protection mode** off.",
+     [f"{PASTE_IT} Press **Save**.", *OPENED], f"{WITHOUT_ONE} {HOW}"),
+    ("ghp_" + "x" * 36, None, True, NEEDS + "your **AI Manager key**, and **Protection mode** off.",
+     [f"{TAB} Clear **AI Manager key**, copy your key again, the whole line, and paste it. Press **Save**.", *OPENED],
+     f"{PERSONAL} {HOW}"),
+    ("aim_short", SSH, False, NEEDS + "your **AI Manager key**, and the right **admin:public_key** for your **GitHub "
+     "token**.",
+     [CLASSIC_1, f"Tick **admin:public_key** {UPDATE}",
+      f"{TAB} Clear **AI Manager key**, copy your key again, the whole line, and paste it. Press **Save**.", HERE],
+     f"{HOW} {TOKEN_HOW}"),
+    (None, ("classic", ("repository", "ssh key")), True, NEEDS + "the rights **repo** and **admin:public_key** for your "
+     "**GitHub token**, and **Protection mode** off.",
+     [CLASSIC_1, f"Tick **repo** and **admin:public_key** {UPDATE}", *OPENED], TOKEN_HOW),
+    ("", ("key in the field", ()), True, NEEDS + "your **GitHub token** in its own field, and **Protection mode** off.",
+     [f"If you have no GitHub token yet, make one: {MAKE_ONE}", f"{TAB} Clear **AI Manager key** and **GitHub token**.",
+      "Paste the key, the whole line from aim_ on, into **AI Manager key**, and your GitHub token into **GitHub token**. "
+      "Press **Save**.", *OPENED], TOKEN_HOW),
+    ("", ("refused", ()), True, "AI Manager needs three things before its first start: your **AI Manager key**, a "
+     "**GitHub token** that GitHub accepts, and **Protection mode** off.",
+     [COPY_AGAIN, PASTE_IT, "Clear **GitHub token** and paste the token. Press **Save**.", *OPENED],
+     f"{WITHOUT_ONE} {HOW} {TOKEN_HOW}")])
+def test_the_words_of_a_start_that_is_refused(key, token, protected, opening, steps, end):
+    words = [opening, "", *(f"{number}. {step}" for number, step in enumerate(steps, 1)), "", end]
+    notice = aim_boot.start_notification(key, token, protected, "x_ai")
+    assert notice == "\n".join(words)
+    assert "/config/app" not in aim_boot.start_notification(key, token, protected, "")
+    page = aim_boot.start_page(key, token, protected)
     lines = page.split("\n")
     assert lines[0] == lines[-1] == "-" * 72 and lines[1] == "AI Manager did not start"
-    assert "**" not in page and "[" not in page
+    assert "**" not in page and "[" not in page and "xxxxx" not in page
     # Every address stands whole on a line of its own, and every other line fits.
     addresses = [address for _words, address in aim_boot.WEB_LINK.findall(notice)]
-    assert [line.strip() for line in lines if "https://" in line] == addresses
-    assert addresses[-1] == aim_boot.ABOUT_TOKEN
+    assert [line.strip() for line in lines if "https://" in line] == addresses and addresses
     assert all(len(line) <= 72 for line in lines if "https://" not in line)
-    said = " ".join(line for line in lines if "https://" not in line).split()
-    plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(words)).replace("**", "")
-    assert " ".join(plain.split()) in " ".join(said)
+    said = " ".join(" ".join(line for line in lines if "https://" not in line).split())
+    for part in [opening, *steps]:
+        plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", part).replace("**", "")
+        assert " ".join(plain.split()) in said, plain
 
 
 def test_the_messages_link_to_what_the_documentation_holds():
@@ -1510,9 +1550,9 @@ def test_a_new_install_with_protection_mode_on_and_no_key_hears_of_both_at_once(
     assert [p.name for p in boot.data.iterdir()] == ["options.json"]  # read, and nothing written
     notice, = told(boot)
     assert notice["notification_id"] == "ai_manager_protection_mode" and notice["title"] == "AI Manager did not start"
-    assert notice["message"] == aim_boot.key_notification("both", "abc_ai_manager", key)
-    assert "\n".join(boot.lines) == aim_boot.key_page("both", key)
-    assert ("2. Clear **AI Manager key**" if key else "2. Paste your key") in notice["message"]
+    assert notice["message"] == aim_boot.start_notification(key, None, True, "abc_ai_manager")
+    assert "\n".join(boot.lines) == aim_boot.start_page(key, None, True)
+    assert ("Clear **AI Manager key**" if key else "Paste your key") in notice["message"]
 
 
 @pytest.mark.parametrize("key, installed", [(KEY, False), (f"{KEY[:9]}\n{KEY[9:]}", False), ("", True),
