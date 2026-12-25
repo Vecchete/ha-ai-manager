@@ -336,6 +336,19 @@ def test_the_chat_has_one_name_beside_the_tab_too():
         "Chat (Yep Anywhere), as sessões dos seus agentes no navegador ou no celular, sem o Home Assistant. Está aberto: ")
 
 
+def test_it_is_said_that_a_new_install_checks_the_token_and_fills_in_git():
+    token = " ".join(section("The GitHub token").split())
+    for words in ("you have nothing to fill in there", "the name and email of your account, and their SSH key is added",
+                  "**A new install checks the token first.**", "An install that already runs is never stopped for it."):
+        assert words in token, words
+    assert "fills both in at its first start, from your GitHub token" in " ".join(section("Agents and accounts").split())
+    assert "GitHub token is refused or lacks a right" in " ".join(section("Problems").split())
+    for language, words in (("en", "A new install also does not start when a right of the token is missing."),
+                            ("pt-BR", "Uma instalação nova também não inicia se faltar algum direito no token.")):
+        translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
+        assert words in translations["configuration"]["github_token"]["description"], language
+
+
 def test_the_token_says_what_it_makes_and_what_its_end_means():
     token = section("The GitHub token")
     for words in ("does not start without it", "private repository", "four steps", "14 days before"):

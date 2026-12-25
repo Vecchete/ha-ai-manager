@@ -17,9 +17,10 @@ home=/data/home
 log=$home/.local/share/ai-manager/logs/ai-manager-update.log
 
 clean() {
-    docker rm -f "$name" "$name-bare" "$name-closed" "$name-wrong" >/dev/null 2>&1 || true
+    docker rm -f "$name" "$name-bare" "$name-closed" "$name-wrong" "$name-token" >/dev/null 2>&1 || true
     docker network rm "$name-ingress" >/dev/null 2>&1 || true
-    docker volume rm "$name-data" "$name-bare-data" "$name-closed-data" "$name-wrong-data" >/dev/null 2>&1 || true
+    docker volume rm "$name-data" "$name-bare-data" "$name-closed-data" "$name-wrong-data" "$name-token-data" \
+        >/dev/null 2>&1 || true
 }
 finish() {
     status=$?
@@ -48,10 +49,13 @@ until_true() {
 # Not through a pipe: grep leaves at the first match, docker logs then fails when it is still writing, and pipefail
 # makes a "no" of that.
 logged() { grep -qF "$2" <<<"$(docker logs "$1" 2>&1)"; }
-# Saves the key $1 in the app's options on the volume $2, as Home Assistant does. It goes in through standard input, so
-# that no command line holds it.
+# Saves the key $1, and a GitHub token $3 when there is one, in the app's options on the volume $2, as Home Assistant
+# does. They go in through standard input, so that no command line holds them.
 key_option() {
-    SERVICE_KEY=$1 python3 -c 'import json, os; print(json.dumps({"ai_manager_key": os.environ["SERVICE_KEY"]}))' |
+    SERVICE_KEY=$1 GITHUB_OPTION=${3:-} python3 -c 'import json, os
+token = os.environ["GITHUB_OPTION"]
+options = {"ai_manager_key": os.environ["SERVICE_KEY"], **({"github_token": token} if token else {})}
+print(json.dumps(options))' |
         docker run --rm -i -v "$2:/data" --entrypoint sh "$image" -c 'cat >/data/options.json'
 }
 inside() { docker exec "$name" "$@"; }
@@ -96,6 +100,18 @@ timeout 300 docker run --name "$name-wrong" -v "$name-wrong-data:/data" -v /var/
 logged "$name-wrong" "Your AI Manager key does not work." || fail "the log does not say that the key does not work"
 docker run --rm -v "$name-wrong-data:/data" --entrypoint test "$image" ! -e /data/app/ai-manager ||
     fail "a refused key left a checkout"
+
+step "with a token that GitHub does not know a new install does not start"
+token=$(python3 -c 'import secrets; print("gh" + "p_" + secrets.token_hex(18))')
+key_option "$wrong" "$name-token-data" "$token"
+status=0
+timeout 300 docker run --name "$name-token" -v "$name-token-data:/data" -v /var/run/docker.sock:/run/docker.sock \
+    "$image" >/dev/null 2>&1 || status=$?
+[ "$status" -eq 1 ] || fail "with a wrong token it ended with $status, not 1"
+logged "$name-token" "GitHub does not accept your GitHub token." || fail "the log does not say that the token is refused"
+! logged "$name-token" "$token" || fail "the log holds the token"
+held=$(docker run --rm -v "$name-token-data:/data" --entrypoint ls "$image" -A /data)
+[ "$held" = options.json ] || fail "a refused token left in /data: $held"
 
 step "a first start, on an ordinary network"
 key_option "${SERVICE_KEY:-}" "$name-data"
@@ -168,6 +184,15 @@ from 172.30.32.2 -fS -o /dev/null "$page/health"
 from 172.30.32.2 -fS -o /dev/null "$page/chat/health"
 # As Home Assistant's ingress asks: the app's path in a header, and cut off the address.
 ingress=/api/hassio_ingress/smoke
+# A new install has no AI account: both ways to the chat show the page that says so.
+waiting=$(from 172.30.32.2 -w ' status %{http_code}' -H "X-Forwarded-Prefix: $ingress" "$page/chat/")
+[[ $waiting == *"Chat needs an AI account"*"status 503" ]] || fail "the chat does not ask for an AI account"
+says https://127.0.0.1:3400/ "Chat needs an AI account" || fail "port 3400 does not ask for an AI account"
+says https://127.0.0.1:3400/ "status 503" || fail "port 3400 does not answer 503 without an AI account"
+# A made-up sign-in of Codex, after which the chat is there.
+python3 -c 'import json, secrets; print(json.dumps({"OPENAI_API_KEY": "sk-" + secrets.token_hex(20)}))' |
+    docker exec -i "$name" runuser -u agent -- sh -c "umask 077 && mkdir -p $home/.codex && cat >$home/.codex/auth.json"
+until_true 120 says https://127.0.0.1:3400/ "status 200"
 chat=$(from 172.30.32.2 -fS -H "X-Forwarded-Prefix: $ingress" "$page/chat/")
 [[ $chat == *"$ingress/chat/assets/"* ]] || fail "the chat's page does not name its files under Home Assistant's path"
 [[ $chat != *'src="/assets/'* ]] || fail "the chat's page names a file at the root of Home Assistant's address"

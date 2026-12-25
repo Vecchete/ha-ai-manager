@@ -99,7 +99,7 @@ them.
 6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
    over: the message about setting up is gone.
 7. Open **Admin**, then **Agent**, and add an account: press the **+** of Claude Code, Codex or Antigravity and follow
-   the link, or paste an API key. One is enough to begin with.
+   the link, or paste an API key. One is enough to begin with. **Chat** opens once it is there.
 8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** and press **Save**. Now
    your automations can ask an agent. **Automations that ask an agent** says how.
 
@@ -139,6 +139,9 @@ tab. One that runs needs a restart, which ends what your agents are doing: Home 
 AI Manager does not start without it. With the token it makes one **private repository, `my-house`**, on your own
 free GitHub account. It is the main place for your house. See **my-house** below.
 
+The token also sets up Git for your agents, so you have nothing to fill in there: they save their changes under the
+name and email of your account, and their SSH key is added to it.
+
 Make the token in four steps:
 
 1. Sign in to GitHub, or make a free account.
@@ -156,6 +159,9 @@ Make the token in four steps:
 
 A fine-grained token works too. Give it all repositories, with **Administration** and **Contents** set to read and
 write, and the account permission **Git SSH keys**.
+
+**A new install checks the token first.** When GitHub refuses it or a right is missing, AI Manager does not start.
+Its log and a notification say what to do. An install that already runs is never stopped for it.
 
 **When the token ends**, AI Manager warns you 14 days before, on its page and in Home Assistant. It also tells you when
 GitHub refuses the token, because it was mistyped or revoked. Without a good token it keeps running, but `my-house` is
@@ -230,7 +236,8 @@ Each agent can have several accounts.
   stand in for the claude.ai account of the same subscription.
 
 Below the agents, **Git identity** sets the name and email on the changes the agents save, and **SSH key** shows their
-key for Git.
+key for Git. AI Manager fills both in at its first start, from your GitHub token. If you want another name or
+email, change them there.
 
 **Remote control** lets you reach your agents from the maker's own app: claude.ai and the Claude app, the ChatGPT
 app, or antigravity.google.com. It starts by itself after you sign an agent in. For Codex, you also add your machine
@@ -473,9 +480,10 @@ What stays, for you to remove if you want:
 - **The install stops with "An unknown error occurred"**: the download was cut off. Press **Install** again.
 - **The app does not start**: the GitHub token is missing. Home Assistant itself refuses to start it and asks for
   that option. Paste the token into **Configuration**.
-- **The app stops right after its start**, or after an update: Protection mode is on, or it is a new install that has
-  no working AI Manager key or cannot reach GitHub. The app's log says which. For Protection mode, turn it off on the
-  **Info** tab, under **Controls**, and press **Start**. For the key, see **The AI Manager key**.
+- **The app stops right after its start**, or after an update: Protection mode is on, or it is a new install whose
+  GitHub token is refused or lacks a right, that has no working AI Manager key, or that cannot reach GitHub. The app's
+  log says which. For Protection mode, turn it off on the **Info** tab, under **Controls**, and press **Start**. For
+  the token, see **The GitHub token**. For the key, see **The AI Manager key**.
 - **Home Assistant says that AI Manager can't update itself**: the AI Manager key is missing or does not work.
   Everything keeps working and your AI tools still update, but AI Manager itself gets no fixes and nothing new. See
   **The AI Manager key**.

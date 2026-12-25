@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+- A new install checks your **GitHub token** before anything else. When GitHub does not accept it, or a right is
+  missing, AI Manager does not start, and its log and a notification say what to do. An install that already runs is
+  never stopped for it.
+- **Chat** says when there is no AI account yet, and leads you to the page where you add one.
+
 ## 0.11.1
 
 - On an iPhone, an iPad and in Safari, going back in **Chat** could end on an empty page. It ends where you started now.

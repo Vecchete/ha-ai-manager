@@ -52,6 +52,51 @@ def _git_home(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
 
 
+#: Where the boots of a test ask about the GitHub token: the stand-in of the fixture `api`.
+API = {}
+
+
+@pytest.fixture(autouse=True)
+def api(monkeypatch):
+    """GitHub's interface on this machine. *user* is the status of GET /user and *scopes* its X-OAuth-Scopes header,
+    missing with None. *repos* and *keys* are the statuses of the two empty questions, *house* that of the account's
+    my-house, *limited* the headers of every answer but the first. A classic token with every right and no my-house yet,
+    unless a test says otherwise."""
+    said = SimpleNamespace(user=200, scopes="repo, read:org, admin:public_key", repos=422, keys=422, house=404,
+                           limited={}, asked=[], headers=[])
+
+    class Handler(BaseHTTPRequestHandler):
+        def answer(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+            said.asked.append((self.command, self.path, body))
+            said.headers.append(dict(self.headers))
+            self.send_response({"/user": said.user, "/user/repos": said.repos, "/user/keys": said.keys,
+                                "/repos/somebody/my-house": said.house}[self.path])
+            if self.path == "/user" and said.scopes is not None:
+                self.send_header("X-OAuth-Scopes", said.scopes)
+            for name, value in ({} if self.path == "/user" else said.limited).items():
+                self.send_header(name, value)
+            account = b'{"login": "somebody"}' if self.path == "/user" else b""
+            self.send_header("Content-Length", str(len(account)))
+            self.end_headers()
+            self.wfile.write(account)
+
+        do_GET = do_POST = answer
+
+        def log_message(self, *_args):
+            pass
+
+    for name in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    said.address = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setitem(API, "address", said.address)
+    yield said
+    server.shutdown()
+    server.server_close()
+
+
 @pytest.fixture
 def service(tmp_path):
     """A service repository with two commits, and a launcher that records what `app boot` is given."""
@@ -102,7 +147,7 @@ def make_boot(tmp_path, service, rev=None, contract=4) -> aim_boot.Boot:
     socket = tmp_path / "docker.sock"
     socket.touch()
     boot = aim_boot.Boot(data=data, service_commit=named, service_https=str(repo), service_ssh=str(over_ssh),
-                         container_file=container, skel=skel, docker_socket=socket,
+                         github_api=API["address"], container_file=container, skel=skel, docker_socket=socket,
                          log=lines.append, show=lines.append)
     boot.lines = lines
     return boot
@@ -779,6 +824,257 @@ def test_a_checkout_that_works_starts_whatever_is_wrong_with_the_key(tmp_path, s
     assert not boot.problems and not any("did not start" in line for line in boot.lines)
 
 
+# the GitHub token of a new install ------------------------------------------------------------------------------
+
+#: Made-up tokens, put together here so that no file holds the shape of one.
+TOKEN = "ghp_" + "t" * 36
+FINE = "github_pat_" + "f" * 40
+RIGHTS = "ai_manager_github_rights"
+
+
+def token_boot(tmp_path, service, monkeypatch, token=TOKEN, key=KEY):
+    """The whole boot of a new install, with a Home Assistant that listens."""
+    boot = make_boot(tmp_path, service)
+    (boot.data / "options.json").write_text(json.dumps({"ai_manager_key": key, "github_token": token}),
+                                            encoding="utf-8")
+    monkeypatch.setenv("AIM_TEST_STDIN", str(tmp_path / "in"))
+    monkeypatch.setenv("AIM_TEST_ARGS", str(tmp_path / "args"))
+    fake_supervisor(boot, {}, {})
+    answers, boot.asked = boot.supervisor, []
+
+    def call(path, token, post=None):
+        boot.asked.append((path, post))
+        return {"slug": "x_ai"} if path == "/addons/self/info" else answers(path, token, post)
+
+    boot.supervisor = call
+    return boot
+
+
+def started(boot, tmp_path):
+    return boot.run("tok") == 0 and (tmp_path / "args").is_file() and not boot.problems
+
+
+def refused(boot, why, missing=(), no_key=False):
+    """The boot ends, says these words in both places, and leaves /data as it was."""
+    assert boot.run("tok") == 1
+    assert [path.name for path in boot.data.iterdir()] == ["options.json"]
+    assert "\n".join(boot.lines) == aim_boot.token_page(why, missing, no_key)
+    assert told(boot) == [{"notification_id": RIGHTS, "title": "AI Manager did not start",
+                           "message": aim_boot.token_notification(why, missing, no_key, "x_ai")}]
+
+
+@pytest.mark.parametrize("scopes", ["repo, read:org, admin:public_key", "repo, admin:public_key",
+                                    "gist, repo,write:public_key"])
+def test_a_classic_token_with_the_rights_of_the_first_start_starts(tmp_path, service, monkeypatch, api, scopes):
+    api.scopes = scopes
+    boot = token_boot(tmp_path, service, monkeypatch, token=f"  {TOKEN}\n")
+    assert started(boot, tmp_path) and told(boot) == []
+    assert api.asked == [("GET", "/user", "")]
+    sent = api.headers[0]
+    assert sent["Authorization"] == f"Bearer {TOKEN}" and sent["User-Agent"] == "ai-manager"
+    assert sent["Accept"] == "application/vnd.github+json" and sent["X-Github-Api-Version"] == "2022-11-28"
+    assert (DISMISS, {"notification_id": RIGHTS}) in boot.asked
+
+
+@pytest.mark.parametrize("scopes, missing", [
+    ("read:org, admin:public_key", ("repository",)), ("public_repo, admin:public_key", ("repository",)),
+    ("repo, read:org, read:public_key", ("ssh key",)), ("", ("repository", "ssh key"))])
+def test_a_classic_token_without_a_right_is_refused(tmp_path, service, monkeypatch, api, scopes, missing):
+    api.scopes = scopes
+    refused(token_boot(tmp_path, service, monkeypatch), "classic", missing)
+    assert api.asked == [("GET", "/user", "")]
+
+
+TWO_QUESTIONS = [("GET", "/user", ""), ("POST", "/user/repos", "{}"), ("POST", "/user/keys", "{}")]
+MY_HOUSE = ("GET", "/repos/somebody/my-house", "")
+
+
+@pytest.mark.parametrize("repos, keys, missing", [
+    (403, 422, ("repository",)), (422, 404, ("ssh key",)), (404, 403, ("repository", "ssh key"))])
+def test_a_fine_grained_token_without_a_right_is_refused(tmp_path, service, monkeypatch, api, repos, keys, missing):
+    api.scopes, api.repos, api.keys = None, repos, keys
+    refused(token_boot(tmp_path, service, monkeypatch, token=FINE), "fine-grained", missing)
+    assert api.asked == TWO_QUESTIONS + ([MY_HOUSE] if "repository" in missing else [])
+
+
+@pytest.mark.parametrize("repos", [403, 404])
+def test_a_token_that_reaches_my_house_needs_no_right_to_make_repositories(tmp_path, service, monkeypatch, api, repos):
+    api.scopes, api.repos, api.house = None, repos, 200
+    assert started(token_boot(tmp_path, service, monkeypatch, token=FINE), tmp_path)
+    assert api.asked == [*TWO_QUESTIONS, MY_HOUSE]
+
+
+def test_my_house_does_not_stand_in_for_the_right_to_the_key(tmp_path, service, monkeypatch, api):
+    api.scopes, api.repos, api.keys, api.house = None, 403, 403, 200
+    refused(token_boot(tmp_path, service, monkeypatch, token=FINE), "fine-grained", ("ssh key",))
+
+
+@pytest.mark.parametrize("limited", [{"Retry-After": "60"}, {"X-RateLimit-Remaining": "0"}])
+def test_too_many_requests_are_not_a_missing_right(tmp_path, service, monkeypatch, api, limited):
+    api.scopes, api.repos, api.keys, api.limited = None, 403, 403, limited
+    assert started(token_boot(tmp_path, service, monkeypatch, token=FINE), tmp_path)
+    assert api.asked == TWO_QUESTIONS
+
+
+@pytest.mark.parametrize("status", [422, 201, 500])
+def test_a_fine_grained_token_with_both_rights_starts(tmp_path, service, monkeypatch, api, status):
+    api.scopes, api.repos, api.keys = None, status, status
+    assert started(token_boot(tmp_path, service, monkeypatch, token=FINE), tmp_path)
+    assert api.asked == TWO_QUESTIONS
+
+
+def test_a_token_that_github_does_not_accept_is_refused(tmp_path, service, monkeypatch, api):
+    api.user = 401
+    refused(token_boot(tmp_path, service, monkeypatch), "refused")
+    assert len(api.asked) == 1
+
+
+@pytest.mark.parametrize("status", [403, 404, 429, 500, 503])
+def test_an_answer_that_says_nothing_about_the_token_lets_the_start_go_on(tmp_path, service, monkeypatch, api, clock,
+                                                                          status):
+    api.user = status
+    assert started(token_boot(tmp_path, service, monkeypatch), tmp_path)
+    assert len(api.asked) == 1 and clock == []
+
+
+@pytest.mark.parametrize("token, why", [(OTHER_KEY, "key in the field"), ("aim_short", "key in the field"),
+                                        (TOKEN[:9] + "\n" + TOKEN[9:], "refused"), ("ghp_\u201c" + "t" * 9, "refused")])
+def test_what_cannot_be_a_token_is_refused_without_asking_github(tmp_path, service, monkeypatch, api, token, why):
+    refused(token_boot(tmp_path, service, monkeypatch, token=token), why)
+    assert api.asked == []
+
+
+@pytest.mark.parametrize("token", ["", "  "])
+def test_an_empty_token_is_not_checked(tmp_path, service, monkeypatch, api, token):
+    assert started(token_boot(tmp_path, service, monkeypatch, token=token), tmp_path)
+    assert api.asked == []
+
+
+@pytest.mark.parametrize("key", ["", "aim_short"])
+def test_a_refused_token_names_a_missing_key_too(tmp_path, service, monkeypatch, api, key):
+    api.user = 401
+    boot = token_boot(tmp_path, service, monkeypatch, key=key)
+    refused(boot, "refused", no_key=True)
+    assert ("The **AI Manager key** is missing or not whole too. It goes into the [Configuration tab of AI Manager]"
+            "(/config/app/x_ai/config).") in told(boot)[0]["message"]
+
+
+def test_no_answer_is_tried_again_and_then_the_start_goes_on(tmp_path, service, monkeypatch, api, clock):
+    boot = token_boot(tmp_path, service, monkeypatch)
+    boot.github_api = "http://127.0.0.1:1"  # nothing listens there
+    assert started(boot, tmp_path) and told(boot) == []
+    assert clock == [10] * 12
+
+
+def test_an_answer_that_comes_in_time_counts(tmp_path, service, monkeypatch, api):
+    api.user = 401
+    boot = token_boot(tmp_path, service, monkeypatch)
+    boot.github_api = "http://127.0.0.1:1"
+    monkeypatch.setattr(aim_boot.time, "sleep", lambda _seconds: setattr(boot, "github_api", api.address))
+    refused(boot, "refused")
+
+
+def test_an_install_that_runs_is_asked_nothing_and_starts(tmp_path, service, monkeypatch, api):
+    earlier = make_boot(tmp_path, service)
+    earlier.app.mkdir(parents=True)
+    earlier.prepare_checkout()
+    api.user = 401
+    boot = token_boot(tmp_path, service, monkeypatch, token=OTHER_KEY)
+    assert started(boot, tmp_path) and told(boot) == [] and api.asked == []
+
+
+def test_an_install_whose_checkout_is_damaged_is_no_new_one(tmp_path, service, monkeypatch, api):
+    """It is fetched again, as ever. What the option holds by then is no token: the engine put a sentence there."""
+    boot = token_boot(tmp_path, service, monkeypatch, token="Stored in AI Manager. Type a new token here to replace it.")
+    (boot.engine_state / "app").mkdir(parents=True)
+    (boot.engine_state / "app" / "github.json").write_text("{}", encoding="utf-8")
+    boot.checkout.mkdir(parents=True)
+    (boot.checkout / "half").touch()
+    api.user = 401
+    assert started(boot, tmp_path) and told(boot) == [] and api.asked == []
+
+
+@pytest.mark.parametrize("token, user, scopes", [(TOKEN, 401, ""), (TOKEN, 200, ""), (FINE, 200, None),
+                                                 (OTHER_KEY, 200, ""), (TOKEN + "\n" + TOKEN, 200, "")])
+def test_the_token_is_said_nowhere(tmp_path, service, monkeypatch, api, token, user, scopes):
+    api.user, api.scopes, api.repos = user, scopes, 403
+    boot = token_boot(tmp_path, service, monkeypatch, token=token)
+    assert boot.run("tok") == 1
+    said = "\n".join([*boot.lines, *boot.problems, json.dumps(told(boot))])
+    for part in token.split():
+        assert part[4:14] not in said
+    assert str(len(token)) not in said
+
+
+CLASSIC_2 = "1. Open [your tokens on GitHub](https://github.com/settings/tokens) and choose the one you gave to AI Manager."
+FINE_1 = ("1. Open [your fine-grained tokens on GitHub](https://github.com/settings/personal-access-tokens) and edit "
+          "the one you gave to AI Manager.")
+ONE = "Your **GitHub token** lacks a right: "
+TWO = "Your **GitHub token** lacks two rights: "
+HOUSE = "to make your private repository my-house"
+GIT_KEY = "to put the agents' SSH key on your account"
+BOTH = f"AI Manager needs them {HOUSE} and {GIT_KEY}."
+ALL = "Give it all repositories, and set **Administration** and **Contents** to read and write."
+ACCOUNT = "Under the account permissions, set **Git SSH keys** to read and write."
+ABOUT = f"[About the token]({aim_boot.ABOUT_TOKEN})"
+SAME = "The token stays the same, so you don't have to paste it again."
+SAVE = f"Save it. {SAME}"
+BACK = "3. On the [Info tab of AI Manager](/config/app/x_ai/info), press **Start**. The first start takes about ten minutes."
+
+
+@pytest.mark.parametrize("why, missing, words", [
+    ("refused", (), [
+        "GitHub does not accept your **GitHub token**. It is mistyped, has ended or was deleted.", "",
+        "1. Make a new token on [this page of GitHub](https://github.com/settings/tokens/new?description=AI%20Manager"
+        "&scopes=repo,read:org,admin:public_key). It fills in the name and the three rights. Copy the token.",
+        "2. Open the [Configuration tab of AI Manager](/config/app/x_ai/config). Clear **GitHub token**, paste the new "
+        "one and press **Save**.", START]),
+    ("key in the field", (), [
+        "What is in **GitHub token** is an AI Manager key. That one goes into the field above it.", "",
+        "1. Open the [Configuration tab of AI Manager](/config/app/x_ai/config). Clear **GitHub token**, paste your "
+        "GitHub token and press **Save**.", START.replace("3.", "2.")]),
+    ("classic", ("repository",), [
+        ONE + f"**repo**. AI Manager needs it {HOUSE}.", "", CLASSIC_2, f"2. Tick **repo** and save. {SAME}", BACK]),
+    ("classic", ("ssh key",), [
+        ONE + f"**admin:public_key**. AI Manager needs it {GIT_KEY}.", "", CLASSIC_2,
+        f"2. Tick **admin:public_key** and save. {SAME}", BACK]),
+    ("classic", ("repository", "ssh key"), [
+        TWO + f"**repo** and **admin:public_key**. {BOTH}", "", CLASSIC_2,
+        f"2. Tick **repo** and **admin:public_key** and save. {SAME}", BACK]),
+    ("fine-grained", ("repository",), [
+        ONE + f"**Administration**. AI Manager needs it {HOUSE}.", "", FINE_1, f"2. {ALL} {SAVE}", BACK]),
+    ("fine-grained", ("ssh key",), [
+        ONE + f"**Git SSH keys**. AI Manager needs it {GIT_KEY}.", "", FINE_1, f"2. {ACCOUNT} {SAVE}", BACK]),
+    ("fine-grained", ("repository", "ssh key"), [
+        TWO + f"**Administration** and **Git SSH keys**. {BOTH}", "", FINE_1, f"2. {ALL} {ACCOUNT} {SAVE}", BACK])])
+@pytest.mark.parametrize("no_key", [False, True])
+def test_the_words_about_the_token(why, missing, words, no_key):
+    tab = "[Configuration tab of AI Manager](/config/app/x_ai/config)"
+    end = f"{aim_boot.NO_KEY_TOO.format(configuration=tab)} {ABOUT}" if no_key else ABOUT
+    notice = aim_boot.token_notification(why, missing, no_key, "x_ai")
+    assert notice == "\n".join([*words, "", end])
+    assert "/config/app" not in aim_boot.token_notification(why, missing, no_key, "")
+    page = aim_boot.token_page(why, missing, no_key)
+    lines = page.split("\n")
+    assert lines[0] == lines[-1] == "-" * 72 and lines[1] == "AI Manager did not start"
+    assert "**" not in page and "[" not in page
+    # Every address stands whole on a line of its own, and every other line fits.
+    addresses = [address for _words, address in aim_boot.WEB_LINK.findall(notice)]
+    assert [line.strip() for line in lines if "https://" in line] == addresses
+    assert addresses[-1] == aim_boot.ABOUT_TOKEN
+    assert all(len(line) <= 72 for line in lines if "https://" not in line)
+    said = " ".join(line for line in lines if "https://" not in line).split()
+    plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(words)).replace("**", "")
+    assert " ".join(plain.split()) in " ".join(said)
+
+
+def test_the_messages_link_to_what_the_documentation_holds():
+    docs = (BOOT_FILE.parents[4] / "DOCS.md").read_text(encoding="utf-8")
+    assert f"({aim_boot.NEW_TOKEN})" in docs
+    assert aim_boot.ABOUT_TOKEN.endswith("/ai_manager/DOCS.md#the-github-token") and "\n## The GitHub token\n" in docs
+    assert aim_boot.Boot().github_api == "https://api.github.com"
+
+
 # AI Manager cannot update itself ------------------------------------------------------------------------------
 
 UPDATES = "ai_manager_updates_key"
@@ -949,7 +1245,7 @@ def test_the_boot_asks_the_supervisor_once_and_names_the_host_in_the_certificate
     boot.supervisor = call
     assert boot.run("tok") == 0
     dismiss = "/core/api/services/persistent_notification/dismiss"
-    assert sorted(asked) == ["/addons/self/info", dismiss, dismiss, "/host/info", "/network/info"]
+    assert sorted(asked) == ["/addons/self/info", dismiss, dismiss, dismiss, "/host/info", "/network/info"]
     sans = names_of(boot.data / "tls" / "cert.pem")
     assert "DNS:box.local" in sans and "IP Address:192.0.2.7" in sans
 
@@ -1266,7 +1562,8 @@ def test_a_start_that_works_takes_each_notice_back_once_and_quietly(tmp_path, se
     assert boot.run("tok") == 0
     assert asked[0] == (DISMISS, {"notification_id": "ai_manager_protection_mode"})
     assert [post for path, post in asked if path == DISMISS] == [
-        {"notification_id": "ai_manager_protection_mode"}, {"notification_id": "ai_manager_service_key"}]
+        {"notification_id": "ai_manager_protection_mode"}, {"notification_id": "ai_manager_github_rights"},
+        {"notification_id": "ai_manager_service_key"}]
     assert not boot.problems and not any("starting" in line for line in boot.lines)
 
 

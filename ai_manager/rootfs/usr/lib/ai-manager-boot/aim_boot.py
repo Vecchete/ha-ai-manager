@@ -1,20 +1,22 @@
 """The app's boot step: it prepares /data and hands over to AI Manager's own `app boot`.
 
 It runs as root, once per container start, as the init-ai-manager oneshot. It looks first whether the system under Home
-Assistant is open to the app: without that the app does not start. AI Manager itself, the engine, is a git
-checkout in /data/app/ai-manager that updates itself from GitHub. The image holds no copy of it, only the name of the
+Assistant is open to the app: without that the app does not start. A new install then asks GitHub what the person's
+token may do, and does not start with one that GitHub refuses or that lacks a right. AI Manager itself, the engine, is a
+git checkout in /data/app/ai-manager that updates itself from GitHub. The image holds no copy of it, only the name of the
 commit it was tested with. The boot clones the checkout at the first start, keeps it from being older than the image or
 newer than the image can serve, and gives it what only root can: the folders and their owners, the key that reads the
 engine's repository, the certificate of the LAN ports, and what the Supervisor says about this app.
 
-Every step is idempotent and a step that fails is logged and does not stop the next. Three things end in an exit code:
-a system that is closed, because Protection mode is on, a new install that cannot fetch the engine, and a wrong
-command line.
+Every step is idempotent and a step that fails is logged and does not stop the next. Four things end in an exit code:
+a system that is closed, because Protection mode is on, a new install with a GitHub token that does not do, a new
+install that cannot fetch the engine, and a wrong command line.
 """
 
 from __future__ import annotations
 
 import base64
+import http.client
 import ipaddress
 import json
 import os
@@ -26,6 +28,7 @@ import sys
 import textwrap
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -173,26 +176,99 @@ def key_message(why: str, key: str = "") -> tuple[str, list[str], str, bool]:
              RESTART], NEW_ONE, True)
 
 
+# What a person reads about the GitHub token, when a new install does not start with it.
+GITHUB_NOTICE_ID = "ai_manager_github_rights"
+ABOUT_TOKEN = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-github-token"
+ABOUT_TOKEN_WORDS = "About the token"
+NEW_TOKEN = "https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key"
+TOKENS = "https://github.com/settings/tokens"
+FINE_GRAINED_TOKENS = "https://github.com/settings/personal-access-tokens"
+TOKEN_REFUSED = "GitHub does not accept your **GitHub token**. It is mistyped, has ended or was deleted."
+TOKEN_IS_THE_KEY = "What is in **GitHub token** is an AI Manager key. That one goes into the field above it."
+NO_KEY_TOO = "The **AI Manager key** is missing or not whole too. It goes into the {configuration}."
+SAME_TOKEN = "The token stays the same, so you don't have to paste it again."
+# After steps on GitHub's pages, so with the way back.
+START_THERE = "On the {info}, press **Start**. The first start takes about ten minutes."
+# The two rights the first start needs, as a classic and as a fine-grained token call them, and what each is for.
+RIGHT_NAMES = {"classic": {"repository": "repo", "ssh key": "admin:public_key"},
+               "fine-grained": {"repository": "Administration", "ssh key": "Git SSH keys"}}
+RIGHT_USES = {"repository": "to make your private repository my-house",
+              "ssh key": "to put the agents' SSH key on your account"}
+FINE_GRAINED_STEPS = {
+    "repository": "Give it all repositories, and set **Administration** and **Contents** to read and write.",
+    "ssh key": "Under the account permissions, set **Git SSH keys** to read and write."}
+# A Markdown link to a page of the web, which the log shows as its words with the address below them.
+WEB_LINK = re.compile(r"\[([^\]]+)\]\((https://[^)]+)\)")
+
+
+def token_message(why: str, missing: tuple[str, ...], no_key: bool) -> tuple[str, list[str], str]:
+    """What is wrong with the GitHub token, the steps and a last sentence. *why* is "refused", "key in the field", or
+    the kind of the token that lacks the rights *missing*. *no_key* adds that the AI Manager key is wanted too."""
+    last = NO_KEY_TOO if no_key else ""
+    if why == "refused":
+        return (TOKEN_REFUSED, [
+            f"Make a new token on [this page of GitHub]({NEW_TOKEN}). It fills in the name and the three rights. Copy "
+            "the token.", "Open the {configuration}. Clear **GitHub token**, paste the new one and press **Save**.",
+            START], last)
+    if why == "key in the field":
+        return (TOKEN_IS_THE_KEY, [
+            "Open the {configuration}. Clear **GitHub token**, paste your GitHub token and press **Save**.", START], last)
+    names = " and ".join(f"**{RIGHT_NAMES[why][right]}**" for right in missing)
+    count, them = ("a right", "it") if len(missing) == 1 else ("two rights", "them")
+    opening = (f"Your **GitHub token** lacks {count}: {names}. AI Manager needs {them} "
+               f"{' and '.join(RIGHT_USES[right] for right in missing)}.")
+    if why == "classic":
+        steps = [f"Open [your tokens on GitHub]({TOKENS}) and choose the one you gave to AI Manager.",
+                 f"Tick {names} and save. {SAME_TOKEN}"]
+    else:
+        steps = [f"Open [your fine-grained tokens on GitHub]({FINE_GRAINED_TOKENS}) and edit the one you gave to AI "
+                 "Manager.", " ".join([*(FINE_GRAINED_STEPS[right] for right in missing), f"Save it. {SAME_TOKEN}"])]
+    return opening, [*steps, START_THERE], last
+
+
+def token_notification(why: str, missing: tuple[str, ...], no_key: bool, slug: str) -> str:
+    return in_markdown(slug, *token_message(why, missing, no_key), f"[{ABOUT_TOKEN_WORDS}]({ABOUT_TOKEN})")
+
+
+def token_page(why: str, missing: tuple[str, ...], no_key: bool) -> str:
+    return in_the_log(*token_message(why, missing, no_key), [f"{ABOUT_TOKEN_WORDS}:", ABOUT_TOKEN])
+
+
 def key_notification(why: str, slug: str, key: str = "") -> str:
-    """The notification's text, in Markdown. Without the app's slug its tabs cannot be linked."""
+    """The notification's text, in Markdown."""
     opening, steps, last, how = key_message(why, key)
-    tabs = {name: f"[{words}](/config/app/{slug}/{page})" if slug else words for name, page, words in (
-        ("configuration", "config", "Configuration tab of AI Manager"), ("info", "info", "Info tab of AI Manager"))}
-    listed = [f"{number}. {step.format(**tabs)}" for number, step in enumerate(steps, 1)]
-    end = " ".join(part for part in (last, f"[{ABOUT_WORDS}]({ABOUT_KEY})" if how else "") if part)
-    return "\n".join([opening, "", *listed, *(["", end] if end else [])])
+    return in_markdown(slug, opening, steps, last, f"[{ABOUT_WORDS}]({ABOUT_KEY})" if how else "")
 
 
 def key_page(why: str, key: str = "") -> str:
     """The same words for the app's log, when the app does not start."""
     opening, steps, last, how = key_message(why, key)
+    return in_the_log(opening, steps, last, [f"{ABOUT_WORDS}:", ABOUT_KEY] if how else [])
+
+
+def in_markdown(slug: str, opening: str, steps: list[str], last: str, about: str) -> str:
+    """A notification's text. Without the app's slug its tabs cannot be linked."""
+    tabs = {name: f"[{words}](/config/app/{slug}/{page})" if slug else words for name, page, words in (
+        ("configuration", "config", "Configuration tab of AI Manager"), ("info", "info", "Info tab of AI Manager"))}
+    listed = [f"{number}. {step.format(**tabs)}" for number, step in enumerate(steps, 1)]
+    end = " ".join(part for part in (last.format(**tabs), about) if part)
+    return "\n".join([opening, "", *listed, *(["", end] if end else [])])
+
+
+def in_the_log(opening: str, steps: list[str], last: str, about: list[str]) -> str:
+    """The same as plain text. An address is never broken over two lines, so that it can be copied."""
     plain = {"configuration": "Configuration tab of AI Manager", "info": "Info tab of AI Manager"}
-    listed = [textwrap.fill(step.format(**plain).replace("**", ""), 72, initial_indent=f"  {number}. ",
-                            subsequent_indent="     ") for number, step in enumerate(steps, 1)]
-    end = [*([textwrap.fill(last, 72)] if last else []), *([f"{ABOUT_WORDS}:", ABOUT_KEY] if how else [])]
+    def fill(text: str, **indent: str) -> str:
+        return textwrap.fill(text.replace("**", ""), 72, break_on_hyphens=False, **indent)
+
+    listed: list[str] = []
+    for number, step in enumerate(steps, 1):
+        listed.append(fill(WEB_LINK.sub(r"\1", step).format(**plain), initial_indent=f"  {number}. ",
+                           subsequent_indent="     "))
+        listed += [f"     {address}" for _words, address in WEB_LINK.findall(step)]
+    end = [*([fill(last.format(**plain))] if last else []), *about]
     rule = "-" * 72
-    # The address is longer than a line, and stays whole so that it can be opened.
-    return "\n".join([rule, NOTICE_TITLE, "", textwrap.fill(opening.replace("**", ""), 72), "", *listed,
+    return "\n".join([rule, NOTICE_TITLE, "", fill(opening), "", *listed,
                       *(["", *end] if end else []), rule])
 
 
@@ -261,6 +337,8 @@ class Boot:
     service_commit: Path = Path("/usr/lib/ai-manager/service.commit")
     service_https: str = SERVICE_HTTPS
     service_ssh: str = SERVICE_SSH
+    # Where a new install asks what the person's GitHub token may do.
+    github_api: str = "https://api.github.com"
     # A new install that cannot reach GitHub tries again: how often, and for how long.
     retry_every: float = 10
     retry_for: float = 120
@@ -358,6 +436,84 @@ class Boot:
 
     def owned(self, path: Path) -> bool:
         return not self.agent_ids or path.stat().st_uid == self.agent_ids[0]
+
+    # the person's GitHub token -------------------------------------------------------------------------------
+
+    def new_install(self) -> bool:
+        """Whether no AI Manager ran here before. A checkout that is damaged does not say so, it is fetched again: the
+        engine's record of the token does, and from then on the option holds a sentence instead of the token."""
+        return not (self.engine_state / "app" / "github.json").exists() and not self.usable_checkout()
+
+    def ask_github(self, path: str, token: str, body: bytes | None = None) -> tuple[int, Any, bytes]:
+        """The status, the headers and the text of GitHub's answer. No answer at all is an exception."""
+        request = urllib.request.Request(self.github_api + path, data=body, headers={
+            "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ai-manager"})
+        try:
+            with urllib.request.urlopen(request, timeout=15) as answer:
+                return answer.status, answer.headers, answer.read()
+        except urllib.error.HTTPError as err:
+            return err.code, err.headers, b""
+
+    def token_rights(self, token: str) -> tuple[str, tuple[str, ...]] | None:
+        """What GitHub says is wrong with *token*, as token_message takes it, or None."""
+        status, headers, account = self.ask_github("/user", token)
+        if status == 401:
+            return "refused", ()
+        if status != 200:
+            return None
+        scopes = headers.get("X-OAuth-Scopes")
+        if scopes is not None:  # a classic token says its rights
+            held = {scope.strip() for scope in scopes.split(",")}
+            kind = "classic"
+            missing = [right for right, enough in (("repository", {"repo"}),
+                                                   ("ssh key", {"admin:public_key", "write:public_key"}))
+                       if not held & enough]
+        else:
+            # A fine-grained token does not. GitHub refuses an empty body either way, so nothing is made: it looks at
+            # the right first.
+            kind = "fine-grained"
+            missing = [right for right, path in (("repository", "/user/repos"), ("ssh key", "/user/keys"))
+                       if self.lacks(*self.ask_github(path, token, b"{}"))]
+            # Somebody who installs again has the repository already, and nothing has to be made.
+            if "repository" in missing and self.reaches_my_house(account, token):
+                missing.remove("repository")
+        return (kind, tuple(missing)) if missing else None
+
+    @staticmethod
+    def lacks(status: int, headers: Any, _text: bytes) -> bool:
+        """Whether an answer says that the right is missing. GitHub says 403 too when it got too many requests, and
+        then names that in its headers."""
+        limited = headers.get("Retry-After") is not None or headers.get("X-RateLimit-Remaining") == "0"
+        return status in (403, 404) and not limited
+
+    def reaches_my_house(self, account: bytes, token: str) -> bool:
+        """Whether *token* reaches the repository my-house of its account, which *account* describes."""
+        try:
+            login = str(json.loads(account)["login"])
+        except (ValueError, KeyError, TypeError):
+            return False
+        return self.ask_github(f"/repos/{urllib.parse.quote(login)}/my-house", token)[0] == 200
+
+    def check_token(self) -> tuple[str, tuple[str, ...]] | None:
+        """Why a new install must not start with the GitHub token of the options, or None. Nothing of the token is
+        ever logged."""
+        token = str(self.options().get("github_token") or "").strip()
+        if not token:
+            return None
+        if token.startswith("aim_"):
+            return "key in the field", ()
+        # Nothing else can be a token, and the error about such a header would repeat it.
+        if not re.fullmatch(r"[!-~]+", token):
+            return "refused", ()
+        end = time.monotonic() + self.retry_for
+        while True:
+            try:
+                return self.token_rights(token)
+            except (OSError, http.client.HTTPException):
+                if time.monotonic() >= end:
+                    return None  # the clone says that GitHub was not reached
+            time.sleep(self.retry_every)
 
     # the /data layout ----------------------------------------------------------------------------------------
 
@@ -861,6 +1017,15 @@ class Boot:
                             lambda slug: key_notification("both", slug, key))
             return 1
         self.take_back_notice(token, NOTICE_ID)
+        # Only a new install is asked for its token: one that ran before is never stopped for it.
+        if self.step("the last start", self.new_install):
+            wrong = self.step("the GitHub token", self.check_token)
+            if wrong:
+                no_key = not SERVICE_KEY.fullmatch(self.key_text())
+                self.refuse(token, token_page(*wrong, no_key), GITHUB_NOTICE_ID,
+                            lambda slug: token_notification(*wrong, no_key, slug))
+                return 1
+            self.take_back_notice(token, GITHUB_NOTICE_ID)
         self.step("the /data layout", self.layout)
         self.step("the old files", self.forget_old)
         self.step("the AI Manager key", self.service_key)

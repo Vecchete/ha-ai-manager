@@ -71,13 +71,14 @@ Do all eight steps, in this order. None is optional.
    that only your machine has.
    [This link](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key)
    fills in the rights: `repo` for that repository, `read:org` for GitHub's sign-in tool and `admin:public_key` for
-   the agents' SSH key.
+   the agents' SSH key. A new install does not start when one it needs is missing, and says which. The token also sets
+   up Git for your agents, so there is nothing else to fill in.
 4. On the **Info** tab, turn **Protection mode** off. AI Manager does not start while it is on. This gives the agents
    the operating system under Home Assistant. It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
 6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
    over.
-7. Open **Admin**, then **Agent**, and add an account to an agent with its **+**.
+7. Open **Admin**, then **Agent**, and add an account to an agent with its **+**. **Chat** opens once it is there.
 8. Open **Automations**, press **Switch on**, choose **Look and act** and press **Save**. Your automations can then ask
    an agent.
 
