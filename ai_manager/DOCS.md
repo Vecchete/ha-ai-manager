@@ -419,11 +419,13 @@ The app carries tools for network and media work: `tcpdump`, `tshark`, `nmap`, `
 
 You can add programs of your own, in the terminal or by asking an agent. They stay:
 
-- `sudo apt-get install` for a Debian package. Home Assistant makes the app's container new at every start, so
-  AI Manager installs it again shortly after. `sudo apt-get remove` ends that, `ai-manager app programs` lists what
-  is kept, and Home Assistant tells you about one that did not come back.
-- `npm install -g`, `uv tool install` and `go install` for a program from npm, PyPI or Go. It lasts like your other
-  files.
+- `sudo apt-get install`, from Debian, from a repository you add or from a `.deb` file. Home Assistant makes the
+  app's container new at every start, so AI Manager keeps the files and puts them back shortly after, without the
+  internet. `sudo apt-get remove` ends that, `ai-manager app programs` lists what is kept, and Home Assistant tells
+  you about one that did not come back.
+- `pip install`, `uv tool install`, `npm install -g`, `go install` and `cargo install`, all without `sudo`. What they
+  install lasts like your other files.
+- A single program goes into `~/.local/bin`. What lies in `/usr/local` or `/opt` is gone at the next start.
 
 ## Root access: the system's shell
 

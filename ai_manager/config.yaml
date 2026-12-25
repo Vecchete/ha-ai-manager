@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.13.0"
+version: "0.14.0"
 image: "ghcr.io/vecchete/ai-manager"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
@@ -121,6 +121,9 @@ backup_exclude:
   - "home/.local/share/ai-manager/uv-tools/**"
   - "home/.local/share/ai-manager/projects/**"
   - "home/.local/share/ai-manager/logs/**"
+  # The files of the programs installed with apt, which the engine keeps and fetches again when they are missing. A file
+  # somebody brought along can't be fetched again: it lies beside them, in apt/own, and stays in the backup.
+  - "home/.local/share/ai-manager/apt/downloaded/**"
   - "home/.codex/packages/**"
   - "app/ai-manager/.venv/**"
   # Programs the engine installs again at its first update after a restore, named one by one: whatever else lies

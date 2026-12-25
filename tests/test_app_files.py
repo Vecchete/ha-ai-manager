@@ -183,7 +183,7 @@ def test_the_image_is_new_enough_for_the_engine(service):
 
 def test_the_backups_leave_out_what_the_engine_reinstalls():
     excluded = set(CONFIG["backup_exclude"])
-    for folder in ("runtimes", "npm", "venvs", "uv-tools", "projects", "logs"):
+    for folder in ("runtimes", "npm", "venvs", "uv-tools", "projects", "logs", "apt/downloaded"):
         assert f"home/.local/share/ai-manager/{folder}/**" in excluded
     assert "app/ai-manager/.venv/**" in excluded
     # what holds the work and the sign-ins is never left out
@@ -206,9 +206,11 @@ INSTALLED_AGAIN = {
 def test_a_backup_keeps_what_a_person_put_beside_the_programs():
     excluded = set(CONFIG["backup_exclude"])
     assert set(INSTALLED_AGAIN) <= excluded
-    # A folder a person installs into (npm -g, pip --user, a program of their own) is never left out whole.
+    # A folder a person installs into (npm -g, pip --user, a program of their own) is never left out whole, nor are the
+    # .deb files they brought along, which nothing can fetch again (apt/own).
     for folder in ("home/.local", "home/.local/bin", "home/.local/lib", "home/.local/lib/node_modules",
-                   "home/.local/lib/node_modules/@openai", "home/.local/share", "home/.local/share/ai-manager"):
+                   "home/.local/lib/node_modules/@openai", "home/.local/share", "home/.local/share/ai-manager",
+                   "home/.local/share/ai-manager/apt", "home/.local/share/ai-manager/apt/own"):
         assert f"{folder}/**" not in excluded and folder not in excluded
 
 
@@ -393,7 +395,8 @@ def test_the_programs_of_the_toolbox_answer_to_their_usual_names():
 def test_the_documentation_says_how_to_install_a_program_of_ones_own():
     docs = (APP / "DOCS.md").read_text(encoding="utf-8")
     section = docs.split("## What the app can reach\n")[1].split("\n## ")[0]
-    for command in ("sudo apt-get install", "sudo apt-get remove", "npm install -g", "uv tool install", "go install",
+    for command in ("sudo apt-get install", "sudo apt-get remove", ".deb", "pip install", "uv tool install",
+                    "npm install -g", "go install", "cargo install", "~/.local/bin", "/usr/local", "/opt",
                     "ai-manager app programs"):
         assert f"`{command}`" in section, command
 
@@ -682,6 +685,47 @@ def test_the_image_is_thin():
                  "chromium", "ffmpeg", "imagemagick", "exiftool", "poppler-utils",
                  "TTYD_VERSION", "GH_VERSION"):
         assert kept in dockerfile, kept
+
+
+BASE_SOURCES = """Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main
+
+Types: deb
+URIs: http://deb.debian.org/debian-security
+Suites: trixie-security
+Components: main
+"""
+BASE_EXCLUDES = "path-exclude /usr/share/doc/*\npath-exclude /usr/share/man/*\n"
+
+
+@pytest.mark.parametrize("sources, excludes, builds", [
+    (BASE_SOURCES, BASE_EXCLUDES, True),
+    (BASE_SOURCES.replace("Components: main", "Components: main contrib", 1), BASE_EXCLUDES, False),
+    (BASE_SOURCES.split("\n\n")[0], BASE_EXCLUDES, False),
+    (None, BASE_EXCLUDES, False),
+    (BASE_SOURCES, None, False),
+    (BASE_SOURCES, "path-exclude /usr/share/info/*\n", False),
+], ids=["today's base", "other parts of Debian", "one block", "no sources file", "no file of dpkg", "another file of dpkg"])
+def test_the_image_offers_all_of_debian_and_whole_packages(tmp_path, sources, excludes, builds):
+    """Runs the Dockerfile's step on the two files of the base image. It comes after the image's own packages, so the
+    image stays as small as it was, and a base image that looks different stops the build."""
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    before, after = dockerfile.split("# All of Debian")
+    assert "apt-get install" in before and "apt-get install" not in after
+    step = after.split("\nRUN ")[1].split("\n\n")[0].replace("\\\n", " ")
+    listed, excluded = tmp_path / "debian.sources", tmp_path / "docker"
+    step = step.replace("/etc/apt/sources.list.d/debian.sources", str(listed))
+    step = step.replace("/etc/dpkg/dpkg.cfg.d/docker", str(excluded))
+    for path, text in ((listed, sources), (excluded, excludes)):
+        if text is not None:
+            path.write_text(text, encoding="utf-8")
+    done = subprocess.run(["bash", "-o", "pipefail", "-c", step], capture_output=True, check=False)
+    assert (done.returncode == 0) == builds, done.stderr
+    if builds:
+        assert listed.read_text(encoding="utf-8").count("Components: main contrib non-free non-free-firmware\n") == 2
+        assert not excluded.exists()
 
 
 def test_the_image_holds_no_copy_of_the_engine():

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+- Programs you installed with `apt` are back shortly after a start, without downloading them again. Programs from
+  a `.deb` file come back too.
+- `pip install` works, without `sudo`, and what it installs stays.
+- Every Debian package can be installed now, and `man` finds the manual pages of what you add.
+- With AI Manager's own update at the same time: **Claude Code** follows its newest release, and ChatGPT's **Codex**
+  starts although one of the MCP servers is down.
+
 ## 0.13.0
 
 - A new install opens on **Admin** and takes you through its start: it shows how the setup goes on, then asks for your

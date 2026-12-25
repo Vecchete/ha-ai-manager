@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.13.0
+ARG BUILD_VERSION=0.14.0
 ARG TTYD_VERSION=1.7.7
 ARG GH_VERSION=2.107.0
 
@@ -50,6 +50,15 @@ RUN apt-get update \
         libcurl4t64 libssl3t64 liblzma5 \
         libcap2-bin \
     && rm -rf /var/lib/apt/lists/*
+
+# All of Debian and whole packages for what is installed later: the base switches on only the main part and leaves
+# manual pages, documents and translations out of every package. After the image's own packages, so the image stays
+# small. A base that looks different stops the build.
+RUN sources=/etc/apt/sources.list.d/debian.sources excludes=/etc/dpkg/dpkg.cfg.d/docker \
+    && [ "$(grep -c '^Components: main$' "$sources")" = 2 ] \
+    && grep -qF 'path-exclude /usr/share/man/' "$excludes" \
+    && sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' "$sources" \
+    && rm "$excludes"
 
 # Packet capture for the agent user, which is not root. Only the raw socket: a program that asks for a
 # capability the container lacks, such as net_admin, does not start at all.
