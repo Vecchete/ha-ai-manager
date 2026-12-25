@@ -495,30 +495,34 @@ def test_a_yep_that_is_starting_says_so_and_never_shows_a_bare_502(start, end):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node runs the script")
-@pytest.mark.parametrize("path, health", [
-    # Yep Anywhere's own port, at any of its pages
-    ("/", "/health"), ("/sessions", "/health"), ("/projects/a/chat/b", "/health"),
-    # the Chat tab, under Home Assistant's path
-    ("/api/hassio_ingress/Ab_1-x/chat/", "/api/hassio_ingress/Ab_1-x/chat/health"),
-    ("/api/hassio_ingress/Ab_1-x/chat/projects/p/sessions/s", "/api/hassio_ingress/Ab_1-x/chat/health")])
-def test_the_starting_page_asks_the_health_of_the_address_it_was_opened_at(path, health):
+@pytest.mark.parametrize("path, health, said", [
+    # Yep Anywhere's own port, at any of its pages, with its own name
+    ("/", "/health", "as written"), ("/sessions", "/health", "as written"),
+    ("/projects/a/chat/b", "/health", "as written"),
+    # the Chat tab, under Home Assistant's path, with the tab's
+    ("/api/hassio_ingress/Ab_1-x/chat/", "/api/hassio_ingress/Ab_1-x/chat/health", "Chat is starting"),
+    ("/api/hassio_ingress/Ab_1-x/chat/projects/p/sessions/s", "/api/hassio_ingress/Ab_1-x/chat/health",
+     "Chat is starting")])
+def test_the_starting_page_goes_by_the_address_it_was_opened_at(path, health, said):
     harness = r"""
 const vm = require("vm");
 const [code, path] = process.argv.slice(1);
 const asked = []; let reloads = 0, ok = false, tick;
+const heading = { textContent: "as written" };
 const context = { location: { pathname: path, reload: () => { reloads += 1; } }, setInterval: (fn) => { tick = fn; },
+                  document: { title: "as written", querySelector: () => heading },
                   fetch: (url) => { asked.push(url); return Promise.resolve({ ok }); } };
 vm.runInNewContext(code, context);
 (async () => {
   tick(); await new Promise(setImmediate);
   const before = reloads;
   ok = true; tick(); await new Promise(setImmediate);
-  console.log(JSON.stringify([asked, before, reloads]));
+  console.log(JSON.stringify([asked, before, reloads, heading.textContent, context.document.title]));
 })();
 """
     script = re.search(r"<script>(.*?)</script>", STARTING, re.S).group(1)
     done = subprocess.run(["node", "-e", harness, script, path], capture_output=True, text=True, check=True)
-    assert json.loads(done.stdout) == [[health, health], 0, 1]
+    assert json.loads(done.stdout) == [[health, health], 0, 1, said, said]
 
 
 def test_yep_at_its_own_address_is_told_of_no_path():

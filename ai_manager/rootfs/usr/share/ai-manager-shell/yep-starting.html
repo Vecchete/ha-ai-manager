@@ -33,6 +33,7 @@ p { margin: 8px 0 0; color: var(--ink-soft); }
 // under Home Assistant's path in the Chat tab.
 var tab = /^\/api\/hassio_ingress\/[^\/]+\/chat\//.exec(location.pathname);
 var health = tab ? tab[0] + "health" : "/health";
+if (tab) document.title = document.querySelector("h1").textContent = "Chat is starting"; // the tab's own name
 setInterval(function () {
   fetch(health, { cache: "no-store" }).then(function (answer) { if (answer.ok) location.reload(); }).catch(function () {});
 }, 5000);

@@ -45,8 +45,8 @@ signed in with an API key never has it. **GenieACS**, which only matters if you 
 it, also runs by itself where the processor allows it, until you turn it off on the page **About** under **Features**.
 
 **20 ports are open on your home network, without a password.** Anyone on your network can use the admin page (port
-8765), read your saved keys and change what your agents do. They can use your agents in Chat (Yep Anywhere, port 3401) and 15
-of the agents' tools, and through them change anything in your Home Assistant and on the machine.
+8765), read your saved keys and change what your agents do. They can use your agents in Chat (Yep Anywhere, port 3401)
+and 15 of the agents' tools, and through them change anything in your Home Assistant and on the machine.
 [The documentation](ai_manager/DOCS.md#the-ports) lists every port. To close one, clear it under **Network** in the
 app's **Configuration** tab, save and restart the app.
 
