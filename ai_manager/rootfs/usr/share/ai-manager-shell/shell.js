@@ -1,14 +1,24 @@
 // The app's screen in Home Assistant: the chat, the admin page and the terminal, each in its tab.
 // A frame stays loaded, so switching tabs keeps the conversation, the page and the terminal session as they were.
 
-// Each tab's frame and address. A tab with a "health" address loads once that answers, and until then, or any more (an
-// update restarts what is behind it), a dot on the tab and a line above its frame say so. "unseen": the frame loads
-// before the tab is shown. The chat does not: Yep Anywhere is a big page.
+// Each tab's frame and address. A tab with a "health" address loads once that answers, and tells with a line over its
+// frame and a dot on the tab when it starts. "unseen": the frame loads before the tab is shown. The chat does not: Yep
+// Anywhere is a big page.
 const views = {
   "tab-chat": { frame: "chat", src: "chat/", health: "chat/health" },
   "tab-admin": { frame: "admin", src: "admin/", health: "health", unseen: true },
   "tab-terminal": { frame: "terminal", src: "terminal/" },
 };
+// What the line says, with the word of the tab in it: "starting" over an empty frame, "again" over a page that is open,
+// "stuck" when it should have started long ago.
+const words = {
+  starting: (name) => `${name} is starting. It opens here by itself. The first start takes about ten minutes.`,
+  again: (name) => `${name} is starting again. It goes on here by itself.`,
+  stuck: (name) => `${name} does not start. In Settings > Apps > AI Manager, restart the app or read its log.`,
+};
+// Fifteen minutes of one question every five seconds. Counted and not timed: a phone that slept asked nothing.
+const TOO_MANY = 180;
+const PRESSED = "ai-manager-tab-pressed";
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 
 function load(tab) {
@@ -28,34 +38,94 @@ function show(tab, focus) {
   }
   load(tab);
   if (focus) tab.focus();
-  try { localStorage.setItem("ai-manager-tab", tab.id); } catch { /* private mode */ }
+}
+
+// A person's choice, and only that, is remembered. Each one is a step of the history, so that a phone's Back shows the
+// tab before.
+function press(tab, focus) {
+  if (tab.getAttribute("aria-selected") === "true") return;
+  history.pushState({ tab: tab.id }, "");
+  show(tab, focus);
+  try { localStorage.setItem(PRESSED, tab.id); } catch { /* private mode */ }
 }
 
 tabs.forEach((tab, i) => {
-  tab.addEventListener("click", () => show(tab, false));
+  tab.addEventListener("click", () => press(tab, false));
   tab.addEventListener("keydown", (e) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (step) { e.preventDefault(); show(tabs[(i + step + tabs.length) % tabs.length], true); }
+    if (step) { e.preventDefault(); press(tabs[(i + step + tabs.length) % tabs.length], true); }
   });
 });
 
-let first = document.getElementById("tab-chat");
-try { first = document.getElementById(localStorage.getItem("ai-manager-tab")) || first; } catch { /* private mode */ }
+window.addEventListener("popstate", (e) => {
+  const tab = tabs.find((t) => t.id === e.state?.tab);
+  if (tab) show(tab, false);
+});
+
+let remembered = null;
+try {
+  // Written at every load, so it says nothing about what anybody chose.
+  localStorage.removeItem("ai-manager-tab");
+  remembered = localStorage.getItem(PRESSED);
+} catch { /* private mode */ }
+const first = tabs.find((t) => t.id === remembered) || document.getElementById("tab-chat");
+history.replaceState({ tab: first.id }, "");
 show(first, false);
+
+// Puts the words of a state on a tab, or takes them away.
+function say(tab, state) {
+  const view = views[tab.id];
+  const line = document.getElementById(tab.getAttribute("aria-controls")).querySelector(".notice");
+  const text = state ? words[state](tab.textContent.trim()) : "";
+  view.said = state;
+  if (line.textContent !== text) line.textContent = text; // a screen reader hears each change once
+  const dot = tab.querySelector(".dot");
+  dot.hidden = !state;
+  dot.classList.toggle("bad", state === "stuck");
+  dot.setAttribute("aria-label", state === "stuck" ? "does not start" : "starting");
+}
+
+// Whether an update or the first installation runs: a slow one must not be told to restart.
+async function busy() {
+  try {
+    const res = await fetch("busy", { cache: "no-store" });
+    return res.ok && (await res.json()).busy === true;
+  } catch { return false; }
+}
+
+// The web server said that nothing answers behind it.
+async function missed(tab) {
+  const view = views[tab.id];
+  view.ok = false;
+  view.missed += 1;
+  if (view.said === "stuck") return;
+  if (view.missed === TOO_MANY) {
+    if (await busy()) view.missed = 0;
+    else return say(tab, "stuck");
+  }
+  // A page that is open rides out one missed answer.
+  const open = document.getElementById(view.frame).getAttribute("src");
+  if (view.missed >= (open ? 2 : 1)) say(tab, open ? "again" : "starting");
+}
 
 async function check(tab) {
   const view = views[tab.id];
-  let ok = false;
+  let status = 0;
   try {
-    const res = await fetch(view.health, { cache: "no-store" });
-    ok = res.ok;
-  } catch { /* it is starting */ }
-  view.ok = ok;
-  const dot = tab.querySelector(".dot");
-  document.getElementById(tab.getAttribute("aria-controls")).querySelector(".starting").hidden = ok;
-  dot.hidden = ok;
-  dot.classList.toggle("bad", !ok);
-  if (view.unseen || tab.getAttribute("aria-selected") === "true") load(tab);
+    status = (await fetch(view.health, { cache: "no-store" })).status;
+  } catch { /* the request did not get through */ }
+  const ok = status >= 200 && status < 300;
+  if (ok) {
+    view.ok = true;
+    view.missed = 0;
+    say(tab, "");
+    if (view.unseen || tab.getAttribute("aria-selected") === "true") load(tab);
+  } else if (status === 502 || status === 503 || status === 504) {
+    await missed(tab);
+  } // anything else, such as a session that ran out, says nothing about a start
   setTimeout(() => check(tab), ok ? 30000 : 5000);
 }
-tabs.filter((tab) => views[tab.id].health).forEach(check);
+tabs.filter((tab) => views[tab.id].health).forEach((tab) => {
+  views[tab.id].missed = 0;
+  check(tab);
+});
