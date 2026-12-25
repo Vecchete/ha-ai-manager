@@ -26,7 +26,7 @@ The installation has **eight steps**, and only you can do them:
   processor with AVX.
 - 4 GB of memory works, without the heavy tools. 8 GB is recommended.
 - A free GitHub account, and a token of it. The app starts only with the key and the token.
-- A paid plan or an API key of Claude, ChatGPT or Google.
+- A Claude plan (Pro or higher), a ChatGPT plan (Plus or higher), a Google account, or an API key of one of them.
 
 **Before you install, know this.** The agents can do everything an administrator can, and everything on the machine
 itself, without asking first: turning **Protection mode** off for this app is a step of the installation, and the app

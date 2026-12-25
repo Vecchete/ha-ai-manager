@@ -74,7 +74,7 @@ STEPS = [("https://github.com/Vecchete/ha-ai-manager",), ("Install **AI Manager*
          ("**AI Manager key**", "GitHub token", "**Configuration** tab", "**Save**"),
          ("**Info** tab", "**Protection mode** off", "operating system", "needs no SSH"),
          ("**Auto update** and **Show in sidebar** on",), ("Press **Start**", "**Open Web UI**"),
-         ("**Agent**", "add an account"),
+         ("**Google Gemini**", "add your AI account"),
          ("Open **Automations**", "press **Switch on**", "**Look and act**", "press **Save**")]
 
 

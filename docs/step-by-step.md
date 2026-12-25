@@ -35,8 +35,9 @@ right of the text and paste it into the chat.
 - **20 GB of free disk space**. Look under **Settings > System > Storage**.
 - Internet, all the time.
 - A free **GitHub account**. GitHub is a website that keeps files. Make one at <https://github.com/signup>.
-- A paid plan of **Claude**, **ChatGPT** or **Google**, or an API key of one of them. An API key is a password for
-  programs, and every use of it is billed. AI Manager itself costs nothing.
+- **An account for the AI**: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
+  account. The Google account works without a paid plan, with a limit for each week. An API key of one of them works too.
+  That is a password for programs, and every use of it is billed. AI Manager itself costs nothing.
   [What it costs](../ai_manager/DOCS.md#what-it-costs) says more.
 - A computer is easier than a phone, because you copy two long lines.
 
@@ -177,8 +178,7 @@ On the same **Info** tab, turn **Auto update** and **Show in sidebar** on.
 ## Step 6: Start AI Manager
 
 1. Press **Start**, at the top of **Controls**. Wait until the page says **Running**.
-2. Press **Open Web UI**.
-3. Press the tab **Admin** and wait there.
+2. Press **Open Web UI**. It opens with **Setting up AI Manager**. Wait there.
 
 ![The Info tab before the start. The mark 1 is on the button Start.](pictures/start.png)
 
@@ -186,36 +186,43 @@ On the same **Info** tab, turn **Auto update** and **Show in sidebar** on.
 
 The first start downloads the agents and their tools. It takes about ten minutes.
 
-![AI Manager's screen with the tabs Chat, Admin and Terminal. The mark 3 is on Admin. In the middle it says: Setting up AI Manager for the first time. This takes about ten minutes, and a clock counts.](pictures/first-start.png)
+![AI Manager's screen, open on the tab Admin. It says Setting up AI Manager. Two lines show what is being done, and a clock counts.](pictures/welcome-setup.png)
 
-**Done when**: under **Admin**, the message about setting up is gone.
+**Done when**: the page says **Add your AI account**. It goes there by itself.
 
-If the app does not stay on **Running**, open [When it does not start](#when-it-does-not-start). You can close the
-browser while it sets up. The setup goes on.
+You can close the browser while it sets up. The setup goes on, and **AI Manager** in the sidebar brings you back.
 
-## Step 7: Sign an agent in
+If the page says **Not installed**, it also says why, and AI Manager tries again by itself. If the app does not stay on
+**Running**, open [When it does not start](#when-it-does-not-start).
+
+## Step 7: Add your AI account
 
 An agent is the AI program that does the work. You use it with your own account. One is enough to begin with.
 
-| You have | Press the **+** of | Then choose |
+| You have | Press | Then choose |
 |---|---|---|
-| A Claude plan | **Claude Code** | **Claude subscription** |
-| A ChatGPT plan | **Codex** | **ChatGPT** |
-| A Google account | **Antigravity CLI** | **Google account** |
-| An API key | the agent of its maker | the line with **API key** in its name |
+| A Claude plan, Pro or higher | **Claude** | **Claude subscription** |
+| A ChatGPT plan, Plus or higher | **ChatGPT** | **ChatGPT** |
+| A Google account | **Google Gemini** | **Google account** |
+| An API key | the one that made it | the line with **API key** in its name |
 
-1. Press the **Chat** tab, then **Add an account**. It opens **Admin** at the page **Agent**, where you add an account.
-2. Press the **+** of your agent.
-3. Choose the line from the table. The other lines are for special cases.
-4. Follow what the window says: mostly you open a link, sign in, copy a code and paste it back.
+1. Press the line of the account you have.
+2. Choose the line from the table. The other lines are for special cases.
+3. Follow what the window says: mostly you open a link, sign in, copy a code and paste it back.
 
-![The tab Chat says: Chat needs an AI account. The mark 1 is on the button Add an account.](pictures/chat-needs-account.png)
+**With ChatGPT**, turn a switch on first, or ChatGPT does not take the code: in your
+[ChatGPT security settings](https://chatgpt.com/#settings/Security), **Enable device code sign-in for Codex, Excel,
+PowerPoint, and Word**. Once is enough. With an account from work or school, its administrator does it.
 
-![The page Agent under Admin, with one plus button for each agent. The mark 2 is on the plus of Claude Code.](pictures/agent-add.png)
+![The page Add your AI account, with a line each for Claude, ChatGPT and Google Gemini. The mark 1 is on the line of Claude.](pictures/welcome-account.png)
 
-![The window Add for Claude Code, with four choices: Claude subscription, Long-lived token, Anthropic API key and Gateway key.](pictures/add-account.png)
+![The window Add for Claude, with four choices: Claude subscription, Long-lived token, Anthropic API key and Gateway key. The mark 2 is on Claude subscription.](pictures/add-account.png)
 
-**Done when**: your account stands under your agent, and **Chat** opens.
+**Done when**: the page says **AI Manager is ready**. **Chat** is open from now on.
+
+![The page AI Manager is ready. Your account stands in its line, and below are the buttons Open Admin and Open Chat.](pictures/welcome-ready.png)
+
+More accounts can be added at any time: press **Admin**, then **Agent**, then the **+** of the agent.
 
 After you sign in with a plan, you can also reach your agents from the maker's own app. This is called remote control.
 [What leaves your house](../ai_manager/DOCS.md#what-leaves-your-house) says what it means.
@@ -224,7 +231,7 @@ After you sign in with a plan, you can also reach your agents from the maker's o
 
 An automation is something Home Assistant does by itself, such as turning on a light at night.
 
-1. Open **Automations**: press **Admin**, then **Automations**.
+1. Open **Automations**: press **Open Admin**, or the tab **Admin**, and then **Automations**.
 2. Press **Switch on**.
 3. Under **Limits**, at **Automations may**, choose **Look and act**.
 4. Press **Save**.

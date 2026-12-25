@@ -44,8 +44,8 @@ The page with pictures for the person:
 | Machines | Home Assistant Green, Raspberry Pi 4 or 5, mini PC, virtual machine (its processor type set to "host") |
 | Without AVX | A PC processor without it, such as the Intel J4125 or N5105, can't run Claude Code |
 | Memory and disk | 4 GB works without the heaviest tools, 8 GB is recommended. 20 GB free disk |
-| Also needs | Internet, a free GitHub account, a paid plan or API key of Claude, ChatGPT or Google |
-| Which agent for which account | Claude: **Claude Code**. ChatGPT: **Codex**. Google: **Antigravity CLI** |
+| Also needs | Internet, a free GitHub account, and one of these: a Claude plan from Pro on, a ChatGPT plan from Plus on (Free and Go do not work here), a Google account (works without a paid plan, with a weekly limit), or an API key of one of them |
+| Which agent for which account | Claude: Claude Code. ChatGPT: Codex. Google: Antigravity |
 | Option `ai_manager_key` | **AI Manager key**. One line, starts with `aim_`, 47 characters, sent to the person |
 | Option `github_token` | **GitHub token**. Required. A token of the person's own GitHub account |
 | Option `log_level` | **Log level**: debug, info, warning or error. Leave it at info |
@@ -109,30 +109,38 @@ Worked: both switches are on and **AI Manager** is in the sidebar.
 
 ### Step 6: Start
 
-Do: **Start**, wait for **Running**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** it
-says that AI Manager is being set up for the first time.
-Worked: that message is gone.
+Do: **Start**, wait for **Running**, then **Open Web UI**. It opens on the tab **Admin** with **Setting up AI Manager**.
+The first start takes about ten minutes, also with the page closed.
+Worked: the page goes on to **Add your AI account** by itself.
+If the page says **Not installed**, it also says why. AI Manager tries again by itself. Only a full disk needs the
+person: they free some space.
 If the app stops again, ask for the text of the notification under **Notifications**, or of the **Log** tab, and tell
 them to remove any key or token from it first.
 
-### Step 7: An agent's account
+### Step 7: The AI account
 
-Do: **Chat** tab, **Add an account**, which opens **Admin** at the page **Agent**. Press the **+** of the agent and choose:
+Do: on the page **Add your AI account**, press the line of the account they have, then choose. One is enough. **Chat**
+stays closed until then. Without any paid plan: the Google account.
 
-| The person has | **+** of | Line for a plan | Line for an API key |
+| The person has | Press | Line for a plan | Line for an API key |
 |---|---|---|---|
-| Claude | **Claude Code** | **Claude subscription** | **Anthropic API key** |
-| ChatGPT | **Codex** | **ChatGPT** | **OpenAI API key** |
-| Google | **Antigravity CLI** | **Google account** | **Gemini API key** |
+| Claude | **Claude** | **Claude subscription** | **Anthropic API key** |
+| ChatGPT | **ChatGPT** | **ChatGPT** | **OpenAI API key** |
+| Google | **Google Gemini** | **Google account** | **Gemini API key** |
 
+ChatGPT only, first: in the ChatGPT security settings (https://chatgpt.com/#settings/Security, called **Security** or
+**Security and login**) turn on **Enable device code sign-in for Codex, Excel, PowerPoint, and Word**. Without it ChatGPT
+refuses the code. With an account from work or school, the workspace's administrator does it.
+OpenAI's page asks for "the code displayed in your terminal": it is the one in AI Manager's window.
 Then they follow the window. The code from the sign-in goes into that window, never into your chat.
-Worked: the account stands under the agent and **Chat** opens.
-If not, ask which line they chose and what the window says.
+Worked: the page says **AI Manager is ready**, with the buttons **Open Admin** and **Open Chat**.
+If not, ask which line they chose and what the window says. With ChatGPT, look at that switch first.
+More accounts, at any time: **Admin**, **Agent**, the **+** of the agent.
 
 ### Step 8: Automations
 
-Do: **Admin**, **Automations**, **Switch on**. Under **Limits**, **Automations may**: **Look and act**. **Save**. By
-itself this changes nothing: only an automation that the person writes can ask an agent.
+Do: **Open Admin** (or the tab **Admin**), **Automations**, **Switch on**. Under **Limits**, **Automations may**: **Look
+and act**. **Save**. By itself this changes nothing: only an automation that the person writes can ask an agent.
 Worked: the button says **Switch off** and the list says **Look and act**.
 If not, ask what the page says above the button.
 

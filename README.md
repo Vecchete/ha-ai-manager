@@ -28,7 +28,9 @@ Five things to ask it:
   code. 8 GB is recommended and gets everything. At rest, a machine with 4 GB then uses about 2.2 GB, Home Assistant
   included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
-- **Internet**, a free **GitHub account**, and a paid plan or an API key of **Claude**, **ChatGPT** or **Google**.
+- **Internet** and a free **GitHub account**.
+- **An account for the AI**: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
+  account, which works without a paid plan. An API key of one of them works too.
 
 ## What it costs, what it may do, what leaves your house
 
@@ -80,9 +82,10 @@ Do all eight steps, in this order. None is optional.
 4. On the **Info** tab, turn **Protection mode** off. AI Manager does not start while it is on. This gives the agents
    the operating system under Home Assistant. It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
-6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
-   over.
-7. Open **Admin**, then **Agent**, and add an account to an agent with its **+**. **Chat** opens once it is there.
+6. Press **Start**, then **Open Web UI**. It opens with **Setting up AI Manager**. The first start takes about ten
+   minutes, and the page goes on by itself when it is over.
+7. The page now asks you to **add your AI account**: press **Claude**, **ChatGPT** or **Google Gemini**. One is
+   enough, and it opens **Chat**. More can follow later, in **Admin** under **Agent**. Press **Open Admin** at the end.
 8. Open **Automations**, press **Switch on**, choose **Look and act** and press **Save**. Your automations can then ask
    an agent.
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0
+
+- A new install opens on **Admin** and takes you through its start: it shows how the setup goes on, then asks for your
+  AI account. One is enough, and it opens **Chat**.
+- An install that is there already opens as before.
+- The documentation says which plans work: **Claude** from Pro on, **ChatGPT** from Plus on, and a **Google** account
+  without a paid plan. It also names the switch **ChatGPT** needs before it takes your sign-in.
+
 ## 0.12.0
 
 - A new install checks your **GitHub token** before anything else. When GitHub does not accept it, or a right is

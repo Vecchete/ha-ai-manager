@@ -1,7 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.12.0
+ARG BUILD_VERSION=0.13.0
 ARG TTYD_VERSION=1.7.7
 ARG GH_VERSION=2.107.0
 

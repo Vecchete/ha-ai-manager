@@ -33,13 +33,14 @@ You can ask in your own language. The house instructions are written in English 
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
 - **Internet**, all the time.
 - A free **GitHub account**.
-- A paid plan or an API key for at least one of **Claude**, **ChatGPT** or **Google**.
+- An account for the AI: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
+  account, which works without a paid plan. An API key of one of them works too.
 
 ## What it costs
 
 AI Manager costs nothing. The maker of the agent charges what it charges: your monthly plan, or each use of an API
-key. Long jobs and automations that ask an agent count against the same plan. Some tools you can turn on, such as
-Google Maps, have their own prices.
+key. A Google account without a paid plan costs nothing and has a limit for each week. Long jobs and automations that
+ask an agent count against the same plan. Some tools you can turn on, such as Google Maps, have their own prices.
 
 ## What it may do in your house
 
@@ -100,11 +101,11 @@ them.
    This gives the agents the operating system under Home Assistant. It needs no SSH. Home Assistant now says
    "Protection mode disabled!" on this page, and that is how it has to be. **Root access** says what it means.
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
-6. Press **Start**, then **Open Web UI**. The first start takes about ten minutes. Under **Admin** you see when it is
-   over: the message about setting up is gone.
-7. Open **Admin**, then **Agent**, and add an account: press the **+** of Claude Code, Codex or Antigravity and follow
-   the link, or paste an API key. One is enough to begin with. **Chat** opens once it is there, and until then its
-   button **Add an account** leads to the same page.
+6. Press **Start**, then **Open Web UI**. It opens with **Setting up AI Manager**. The first start takes about ten
+   minutes, and the page goes on by itself when it is over.
+7. The page now asks you to **add your AI account**: press **Claude**, **ChatGPT** or **Google Gemini** and follow the
+   link, or paste an API key. One is enough to begin with, and it opens **Chat**. More can follow later, in **Admin**
+   under **Agent**. Press **Open Admin** at the end.
 8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** at **Automations may**
    and press **Save**. Now your automations can ask an agent. **Automations that ask an agent** says how.
 
@@ -183,8 +184,8 @@ app can read it.
 
 ## The first hour
 
-1. **Let the first start end.** It downloads the agents and their tools. With a fast connection the page answers at once
-   and everything is there after about ten minutes.
+1. **Let the first start end.** It downloads the agents and their tools. The page answers at once and shows what is
+   going on. With a fast connection everything is there after about ten minutes.
 2. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
    into it. Open **Admin**, then **Resources**. If you do not see it there, press **Make it now**.
 3. **Say hello.** Open **Chat**, start a new session with an agent and ask one of the five things above. The
