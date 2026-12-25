@@ -262,11 +262,11 @@ def test_the_changelog_says_that_keys_cannot_be_requested():
 
 
 def test_the_changelog_says_what_the_chat_tab_changes():
-    newest = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## ")[1].split())
+    entry = " ".join(PAGES["ai_manager/CHANGELOG.md"].split("\n## 0.11.0\n")[1].split("\n## ")[0].split())
     for words in ("New tab **Chat**", "**Chat**, **Admin** and **Terminal**, in this order",
                   "AI Manager opens on Chat, and after that on the tab you pressed last", "Yep Anywhere always runs, and the switch",
                   "If you had turned it off, it starts with this update"):
-        assert words in newest, words
+        assert words in entry, words
 
 
 def test_the_entry_of_the_version_that_brought_the_key_opens_with_what_to_do():

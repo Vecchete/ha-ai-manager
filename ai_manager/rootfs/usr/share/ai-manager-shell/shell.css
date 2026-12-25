@@ -21,6 +21,11 @@ body { background: var(--bar); color: var(--ink); display: flex; flex-direction:
 .tabs button[aria-selected="true"] { color: var(--link); border-bottom-color: var(--blue); font-weight: 600; }
 .tabs button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 @media (hover: hover) { .tabs button:not([aria-selected="true"]):hover { color: var(--ink); } }
+/* A contrast theme draws a transparent border too, and every tab had the line of the open one. */
+@media (forced-colors: active) {
+  .tabs button { border-bottom-color: Canvas; }
+  .tabs button[aria-selected="true"] { border-bottom-color: Highlight; }
+}
 /* A border of a box without size, not a background: a contrast theme paints every background the same. */
 .dot { display: inline-block; width: 0; height: 0; border: 4px solid var(--warn); border-radius: 50%; margin-left: 6px; }
 .dot.bad { border-color: var(--bad); }

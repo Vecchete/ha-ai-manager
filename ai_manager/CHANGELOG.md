@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- On an iPhone, an iPad and in Safari, going back in **Chat** could end on an empty page. It ends where you started now.
+- With a contrast theme of your computer, only the open tab is underlined.
+
 ## 0.11.0
 
 - New tab **Chat**: your agents' sessions in Yep Anywhere, inside AI Manager. Start a new session with an agent there,

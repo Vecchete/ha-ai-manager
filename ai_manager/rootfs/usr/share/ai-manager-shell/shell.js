@@ -26,7 +26,11 @@ function load(tab) {
   const frame = document.getElementById(view.frame);
   if (frame.getAttribute("src")) return; // the page inside reconnects by itself
   if (view.health && !view.ok) return; // opened by the health check below
-  frame.src = view.src;
+  // A new frame, made with its address: one that gets it later leaves its first, empty page in Safari's history, and Back
+  // ended there.
+  const page = frame.cloneNode();
+  page.src = view.src;
+  frame.replaceWith(page);
 }
 
 function show(tab, focus) {

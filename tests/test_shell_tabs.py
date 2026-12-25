@@ -56,6 +56,15 @@ def test_the_line_lies_over_the_frame_and_the_dot_shows_under_a_contrast_theme()
     assert ".dot.bad { border-color: var(--bad); }" in CSS
 
 
+def test_under_a_contrast_theme_only_the_open_tab_has_the_line():
+    """It draws a transparent border too, so every tab had one."""
+    rules = CSS[CSS.index("@media (forced-colors: active) {"):]
+    assert re.findall(r"\.tabs button(\S*) \{ border-bottom-color: (\w+); \}", rules[:rules.index("\n}")]) == [
+        ("", "Canvas"), ('[aria-selected="true"]', "Highlight")]
+    # After the rules it changes, or they would win.
+    assert CSS.index("@media (forced-colors: active)") > CSS.index('.tabs button[aria-selected="true"] {')
+
+
 def test_a_phone_with_its_keyboard_open_gets_the_whole_height():
     height = int(re.search(r"@media \(max-height: (\d+)px\) and \(pointer: coarse\) \{ \.bar \{ display: none; \} \}", CSS)[1])
     # About 200 px are left with the keyboard open, about 253 without it, where the tabs have to stay.
@@ -92,8 +101,16 @@ for (const name of ["chat", "admin", "terminal"]) {
   tabs.push(tab);
   byId["tab-" + name] = tab;
   byId["view-" + name] = element({ line, querySelector: () => line });
-  const frame = byId[name] = element({});
-  Object.defineProperty(frame, "src", { set(value) { frame.attrs.src = value; loads.push(value); } });
+  byId[name] = frame(name);
+}
+// A frame that gets its address in the document, and not before it stands there, is written down as late.
+function frame(name) {
+  const made = element({ cloneNode: () => frame(name), replaceWith: (other) => { byId[name] = other; } });
+  Object.defineProperty(made, "src", { set(value) {
+    made.attrs.src = value;
+    loads.push(byId[name] === made ? value + " late" : value);
+  } });
+  return made;
 }
 const context = {
   document: { querySelectorAll: () => tabs, getElementById: (id) => byId[id] || null },
