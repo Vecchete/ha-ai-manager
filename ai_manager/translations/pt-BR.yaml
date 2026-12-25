@@ -4,7 +4,7 @@ configuration:
     description: "A chave que você recebeu para o AI Manager: uma linha que começa com aim_. O app baixa o AI Manager e as atualizações com ela, então uma instalação nova não inicia sem ela. Ela não dá acesso à sua conta do GitHub nem ao seu Home Assistant. Foi feita para você, então não a compartilhe. Não é possível pedir uma chave."
   github_token:
     name: "Token do GitHub"
-    description: "Um token da sua própria conta gratuita do GitHub. Para criar, abra a aba Info e clique em Make your GitHub token: o GitHub abre com tudo preenchido. O AI Manager não inicia sem ele. Com ele, o AI Manager cria um repositório privado na sua conta, my-house, o lugar principal para o que ele sabe sobre a sua casa. Depois do primeiro início este campo só diz que o token está guardado. Digite um novo para trocar."
+    description: "Um token da sua própria conta gratuita do GitHub. Crie o token antes de preencher esta página: abra a aba Info e clique em Make your GitHub token. O GitHub abre com tudo preenchido. O AI Manager não inicia sem ele. Com ele, o AI Manager cria um repositório privado na sua conta, my-house, o lugar principal para o que ele sabe sobre a sua casa. Depois do primeiro início este campo só diz que o token está guardado. Digite um novo para trocar."
   log_level:
     name: "Nível de log"
     description: "Quanto o app escreve no log."

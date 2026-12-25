@@ -33,7 +33,9 @@ def test_the_eight_steps_stand_in_order_with_what_they_ask_for(name, mark):
         for number, (body, wanted) in enumerate(zip(bodies, STEPS), 1):
             said = " ".join(body.split("\n## ")[0].split())
             for words in wanted:
-                assert words.lower() in said.lower(), (number, words)
+                # A beginner has never heard of it.
+                if words != "needs no SSH":
+                    assert words.lower() in said.lower(), (number, words)
             assert "**Done when**: " in body, number
 
 
@@ -121,7 +123,7 @@ def test_the_rights_a_message_can_name_are_in_the_page_for_the_assistant():
 
 def test_the_assistant_page_stays_short_and_complete():
     assert len(ASSISTANT.splitlines()) <= 250
-    for words in ("Answer in the person's language", "Never ask for the key, the token or a password",
+    for words in ("Answer in the language the person writes in", "Never ask for the key, the token or a password",
                   "Never advise to turn Protection mode on", "https://github.com/settings/tokens",
                   "https://github.com/Vecchete/ha-ai-manager/issues"):
         assert words in " ".join(ASSISTANT.split()), words
@@ -137,4 +139,5 @@ def test_no_history_no_dashes_and_no_exclamation(name):
     prose = re.sub(r"(?s)```.*?```", "", PAGES[name])
     prose = re.sub(r"\]\([^)]*\)|<https?:[^>]*>|`[^`]*`", "", prose)
     assert not re.search(r"(?i)no longer|used to\b|—|–| - |;", prose)
-    assert not re.search(r"(?<!disabled)!(?!\[)", prose)
+    # Home Assistant's own words may have one.
+    assert not re.search(r"(?<!disabled)(?<!desabilitado)!(?!\[)", prose)

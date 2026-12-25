@@ -26,19 +26,29 @@ right of the text and paste it into the chat.
   stop here: the app can't start.
 - **Home Assistant OS**, with Home Assistant 2026.12 or newer. Look under **Settings > About**: **Installation method**
   says **Home Assistant OS**, and **Core** shows the version.
-- A 64-bit machine: a Raspberry Pi 4 or 5, a mini PC or a virtual machine.
-- On a PC or a virtual machine, a processor with **AVX**, a feature that newer processors have. A virtual machine needs
-  the processor type of its host.
+- **A machine that can run it**: Home Assistant Green, a Raspberry Pi 4 or 5, or a mini PC. Some small PCs with an Intel
+  Celeron or Pentium processor, such as the J4125 or the N5105, can't run Claude Code. The technical word for what they
+  lack is AVX. If your Home Assistant runs in a virtual machine, set that machine's processor type to **host**.
 - **Memory**: 4 GB works, without the heaviest tools. 8 GB is better. Look under **Settings > System > Hardware**, at
   **Memory**. The second number is what your machine has.
 - **20 GB of free disk space**. Look under **Settings > System > Storage**.
 - Internet, all the time.
 - A free **GitHub account**. GitHub is a website that keeps files. Make one at <https://github.com/signup>.
-- A paid plan or an API key of **Claude**, **ChatGPT** or **Google**. An API key is a password that is billed by use.
+- A paid plan of **Claude**, **ChatGPT** or **Google**, or an API key of one of them. An API key is a password for
+  programs, and every use of it is billed. AI Manager itself costs nothing.
+  [What it costs](../ai_manager/DOCS.md#what-it-costs) says more.
+- A computer is easier than a phone, because you copy two long lines.
 
-Know this before you start: **the agents can do everything an administrator can, and everything on the machine itself,
-without asking you first.** Make a backup under **Settings > System > Backups** and keep a copy on another device.
-[What it may do in your house](../ai_manager/DOCS.md#what-it-may-do-in-your-house) says more.
+Know this before you start:
+
+- **The agents can do everything an administrator can, and everything on the machine itself, without asking you first.**
+  [What it may do in your house](../ai_manager/DOCS.md#what-it-may-do-in-your-house) says more.
+- What they read while they work goes to the maker of the agent: Anthropic, OpenAI or Google.
+  [What leaves your house](../ai_manager/DOCS.md#what-leaves-your-house) says more.
+- Make a backup of Home Assistant first and download it to your computer.
+  [Home Assistant's own page](https://www.home-assistant.io/common-tasks/general/backups/) shows how.
+- You can take AI Manager away again at any time. [Stopping and removing](../ai_manager/DOCS.md#stopping-and-removing)
+  says how.
 
 ## Step 1: Add the AI Manager repository
 
@@ -74,10 +84,10 @@ Install **AI Manager** from the App store:
 
 ![The page of AI Manager. The mark 2 is on the button Install, at the bottom right of the first box.](pictures/install.png)
 
-**Done when**: the page shows the tabs **Info**, **Documentation**, **Configuration** and **Log** at the top.
+**Done when**: the page shows the tabs **Info**, **Documentation**, **Configuration** and **Log** at the top. **Don't
+press Start yet.** The next three steps come first, all on this page.
 
-If it stops with "An unknown error occurred", the download was cut off. Press **Install** again. Don't start the app
-yet. The next steps come first, all on this page.
+If it stops with "An unknown error occurred", the download was cut off. Press **Install** again.
 
 ## Step 3: Give AI Manager the key and the token
 
@@ -90,23 +100,27 @@ AI Manager needs two things. They are different, and you need both.
 
 ### The AI Manager key
 
-It is one line that starts with `aim_`. It was made for you, so keep it to yourself. Have it ready to copy.
+It is one line that starts with `aim_`. It was made for you, so keep it to yourself.
+
+1. In Home Assistant, press the **Configuration** tab of AI Manager.
+2. Copy your key, the whole line, and paste it into **AI Manager key**.
+
+Leave this page open and don't press **Save** yet. The token has to be there too.
 
 ### Make the GitHub token
 
 A token is a password for a program. With it, AI Manager makes a private place on your GitHub account, called
 `my-house`, for what it knows about your house.
 
-1. Sign in at <https://github.com>.
-2. Open this link: [**Make your GitHub token**](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none).
-   The same link is on the app's **Info** tab, further down. GitHub may ask for your password or a code first.
+1. Sign in at <https://github.com>, in another tab of your browser.
+2. Open this link there: [**Make your GitHub token**](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none).
+   GitHub may ask for your password or a code once more.
 3. Look at **Expiration**. It has to say **No expiration**. If it shows a date, choose **No expiration**. GitHub warns
    about that. It is all right here, because AI Manager needs the token every day.
 4. Check that **repo**, **read:org** and **admin:public_key** have a tick. Change nothing else.
 5. Go to the end of the page and press **Generate token**.
-6. Copy the token. GitHub shows it only once. Don't save it anywhere: it goes straight into Home Assistant.
-
-![The description of AI Manager on the Info tab. The mark is around the link Make your GitHub token.](pictures/info-token-link.png)
+6. Copy the token: press the two small squares next to it. GitHub shows it only once, so paste it now, as the next lines
+   say.
 
 ![A drawing of GitHub's page New personal access token (classic). The mark 3 is on Expiration, which says No expiration. The mark 4 is on the ticked repo, two more marks on read:org and admin:public_key. The mark 5 is on the green button Generate token.](pictures/github-new-token.png)
 
@@ -117,10 +131,10 @@ A drawing of GitHub's page. The real one has the same words in the same order.
 Picture from [GitHub Docs](https://github.com/github/docs), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
 made smaller. Your page may not have **Configure SSO**.
 
-### Put both into Home Assistant
+### Put the token into Home Assistant
 
-1. Go back to Home Assistant and press the **Configuration** tab of AI Manager.
-2. Paste the key into **AI Manager key**.
+Go back to the **Configuration** tab in Home Assistant, where your key already is.
+
 3. Paste the token into **GitHub token**.
 4. Press **Save**.
 
@@ -128,11 +142,12 @@ made smaller. Your page may not have **Configure SSO**.
 
 **Done when**: **Save** turns grey and both fields still show dots.
 
-Paste each one whole, with no space before or after it. The key goes into the upper field, the token into the lower one.
+The key goes into the upper field, the token into the lower one, each one whole. Did the token get lost on the way? Make
+a new one with the same link, and delete the lost one at <https://github.com/settings/tokens>.
 
 ## Step 4: Turn Protection mode off
 
-This gives the agents the operating system under Home Assistant. It needs no SSH, and you type no commands.
+This opens the machine itself to the agents: the operating system under Home Assistant, which they need for their work.
 [Root access](../ai_manager/DOCS.md#root-access-the-systems-shell) says what it means.
 
 1. Press the **Info** tab.
@@ -162,15 +177,15 @@ On the same **Info** tab, turn **Auto update** and **Show in sidebar** on.
 
 1. Press **Start**, at the top of **Controls**. Wait until the page says **Running**.
 2. Press **Open Web UI**.
+3. Press the tab **Admin** and wait there.
 
 ![The Info tab before the start. The mark 1 is on the button Start.](pictures/start.png)
 
 ![The Info tab of the running app. The mark 2 is on the button Open Web UI, at the bottom right of the first box.](pictures/open-web-ui.png)
 
-The first start downloads the agents and their tools. It takes about ten minutes. AI Manager's screen has three tabs:
-**Chat**, **Admin** and **Terminal**. Under **Admin** you see how long it has been.
+The first start downloads the agents and their tools. It takes about ten minutes.
 
-![AI Manager's screen with the tab Admin marked. In the middle it says: Setting up AI Manager for the first time. This takes about ten minutes, and a clock counts.](pictures/first-start.png)
+![AI Manager's screen with the tabs Chat, Admin and Terminal. The mark 3 is on Admin. In the middle it says: Setting up AI Manager for the first time. This takes about ten minutes, and a clock counts.](pictures/first-start.png)
 
 **Done when**: under **Admin**, the message about setting up is gone.
 
@@ -179,14 +194,19 @@ browser while it sets up. The setup goes on.
 
 ## Step 7: Sign an agent in
 
-An agent is the AI program that does the work: **Claude Code**, **Codex** or **Antigravity**. You use it with your own
-account. One is enough to begin with.
+An agent is the AI program that does the work. You use it with your own account. One is enough to begin with.
 
-1. Press the **Chat** tab, then **Add an account**. You can also press **Admin**, then **Agent**, to add an account.
+| You have | Press the **+** of | Then choose |
+|---|---|---|
+| A Claude plan | **Claude Code** | **Claude subscription** |
+| A ChatGPT plan | **Codex** | **ChatGPT** |
+| A Google account | **Antigravity CLI** | **Google account** |
+| An API key | the agent of its maker | the line with **API key** in its name |
+
+1. Press the **Chat** tab, then **Add an account**. It opens **Admin** at the page **Agent**, where you add an account.
 2. Press the **+** of your agent.
-3. Choose how you pay. A monthly plan has its own line, such as **Claude subscription** or **Google account**. An API
-   key has its own line too.
-4. Follow what the window says: mostly you open a link, sign in and paste a code back.
+3. Choose the line from the table. The other lines are for special cases.
+4. Follow what the window says: mostly you open a link, sign in, copy a code and paste it back.
 
 ![The tab Chat says: Chat needs an AI account. The mark 1 is on the button Add an account.](pictures/chat-needs-account.png)
 
@@ -214,7 +234,8 @@ An automation is something Home Assistant does by itself, such as turning on a l
 
 **Done when**: the button says **Switch off** and **Automations may** says **Look and act**.
 
-**Look and act** means that an automation can let an agent change things, when you write that in the automation.
+By itself this changes nothing in your house. **Look and act** means that an automation can let an agent change things,
+when you write that in the automation.
 [Automations that ask an agent](../ai_manager/DOCS.md#automations-that-ask-an-agent) says how.
 
 ## Say hello
@@ -234,7 +255,7 @@ Five questions to try:
 
 **Done when**: the agent answers about your own house.
 
-If **AI Provider** under the box says **Authentication needed**, choose the agent you signed in.
+If it says **Authentication needed** further down, at **AI Provider**, choose the agent you signed in there.
 
 ## When it does not start
 
