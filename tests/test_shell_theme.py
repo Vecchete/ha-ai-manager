@@ -34,7 +34,9 @@ def test_the_bar_uses_home_assistant_s_colors_in_both_modes():
     dark = CSS.split(':root[data-theme="dark"] {', 1)[1].split("}", 1)[0]
     for token in ("--bar: #ffffff", "--ink: #141414", "--ink-soft: #5e5e5e", "--blue: #009ac7", "--link: #006787"):
         assert token in light, token
-    # The admin's dot is Home Assistant's amber while it starts and its red when it does not answer, in both modes.
+    # A frame that is not loaded yet, or still loading, has the page's ground, not a white one in the dark.
+    assert "#chat, #admin { background: var(--page); }" in CSS
+    # A tab's dot is Home Assistant's amber while it starts and its red when it does not answer, in both modes.
     assert "--warn: #ffa600" in light and "--bad: #db4437" in light
     assert "--notice: rgba(255, 166, 0, 0.12)" in light and CSS.count("--notice:") == 1
     for token in ("--bar: #1c1c1c", "--ink: #e1e1e1", "--page: #111111", "--link: #37c8fd"):
@@ -46,7 +48,7 @@ def test_the_bar_uses_home_assistant_s_colors_in_both_modes():
     assert CSS.count("--link: #37c8fd") == 2, "the dark one, also before the script"
 
 
-@pytest.mark.parametrize("name", ["yep-not-running.html", "genieacs-not-running.html"])
+@pytest.mark.parametrize("name", ["yep-starting.html", "genieacs-not-running.html"])
 def test_the_page_of_a_stopped_program_has_the_bar_s_colors(name):
     page = (SHELL / name).read_text(encoding="utf-8")
     light, dark = (re.findall(r"(--[a-z-]+): ([^;]+);", block) for block in re.findall(r":root \{([^}]*)\}", page))

@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -436,26 +437,99 @@ def test_nginx_follows_the_engines_contract():
 
 YEP = NGINX[NGINX.index("listen 3400"):NGINX.index("listen 3000")]
 GENIEACS = NGINX[NGINX.index("listen 3000"):]
+STARTING = (APP / "rootfs/usr/share/ai-manager-shell/yep-starting.html").read_text(encoding="utf-8")
 
 
-def test_a_yep_that_does_not_run_says_so_and_never_shows_a_bare_502():
-    """It can be turned off (AI Manager's page, About). Whoever opens its address then reads where to turn it on, and
-    gets Yep Anywhere by itself once it answers."""
-    assert "error_page 502 504 =503 /yep-not-running.html;" in YEP and "proxy_intercept_errors" not in NGINX
-    where = YEP[YEP.index("location = /yep-not-running.html {"):]
-    where = where[:where.index("}")]
-    for line in ("internal;", "root /usr/share/ai-manager-shell;", 'add_header Cache-Control "no-store" always;'):
+def _location(server, name):
+    """The directives of one location of a server, up to the brace that closes it."""
+    block = server.split(f"location {name} {{\n")[1].split("}")[0]
+    return [line.strip() for line in block.splitlines() if line.strip() and not line.strip().startswith("#")]
+
+
+def test_the_chat_tab_reaches_yep_anywhere_under_the_path_home_assistant_shows_it_at():
+    ingress = NGINX[NGINX.index("listen 8099"):NGINX.index("listen 8443")]
+    port = CONTAINER["fronted"]["3400"]
+    assert _location(ingress, "/chat/") == [
+        "error_page 502 504 =503 /yep-starting.html;",
+        "client_max_body_size 100m;",
+        f"proxy_pass http://127.0.0.1:{port}/;",
+        "proxy_http_version 1.1;",
+        "proxy_set_header Upgrade $http_upgrade;",
+        "proxy_set_header Connection $connection_upgrade;",
+        # Yep Anywhere answers only to host names it knows, and Home Assistant is opened under any name.
+        f"proxy_set_header Host 127.0.0.1:{port};",
+        "proxy_set_header Origin $yep_origin;",
+        "proxy_set_header X-Forwarded-Prefix $http_x_forwarded_prefix/chat;",
+        "proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;",
+        "proxy_set_header X-Forwarded-For $http_x_forwarded_for;",
+        "proxy_read_timeout 1d;",
+        "proxy_send_timeout 1d;"]
+    # No Origin stays none, and any other is the name Yep Anywhere is asked under.
+    origin = NGINX.split("map $http_origin $yep_origin {")[1].split("}")[0].split()
+    assert origin == ["''", "'';", "default", f"http://127.0.0.1:{port};"]
+    # Only Home Assistant's own proxy reaches this server, and no other server has the tab's address.
+    assert "/chat" not in NGINX.replace(ingress, "")
+
+
+def test_asking_whether_the_chat_runs_writes_no_error_into_the_log():
+    ingress = NGINX[NGINX.index("listen 8099"):NGINX.index("listen 8443")]
+    port = CONTAINER["fronted"]["3400"]
+    health = _location(ingress, "= /chat/health")
+    for line in ("error_log /dev/stderr crit;", f"proxy_pass http://127.0.0.1:{port}/health;",
+                 f"proxy_set_header Host 127.0.0.1:{port};", "proxy_set_header Origin $yep_origin;",
+                 "error_page 502 504 =503 /yep-starting.html;"):
+        assert line in health, line
+
+
+@pytest.mark.parametrize("start, end", [("listen 8099", "listen 8443"), ("listen 3400", "listen 3000")])
+def test_a_yep_that_is_starting_says_so_and_never_shows_a_bare_502(start, end):
+    server = NGINX[NGINX.index(start):NGINX.index(end)]
+    assert "error_page 502 504 =503 /yep-starting.html;" in server and "proxy_intercept_errors" not in NGINX
+    where = _location(server, "= /yep-starting.html")
+    for line in ("internal;", 'add_header Cache-Control "no-store" always;', 'add_header Retry-After "10" always;'):
         assert line in where, line
-    page = (APP / "rootfs/usr/share/ai-manager-shell/yep-not-running.html").read_text(encoding="utf-8")
-    assert "<h1>Yep Anywhere is not running</h1>" in page and "go to About and use the switch under Features" in page
-    assert 'fetch("/health", { cache: "no-store" })' in page and 'http-equiv="refresh"' not in page
-    assert not re.search(r'(?:src|href)=', page), "nothing else answers on that port meanwhile"
+    assert "root /usr/share/ai-manager-shell;" in server
+    assert "<h1>Yep Anywhere is starting</h1>" in STARTING and "It opens here by itself once it runs." in STARTING
+    assert 'http-equiv="refresh"' not in STARTING
+    assert not re.search(r'(?:src|href)=', STARTING), "nothing else answers there meanwhile"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node runs the script")
+@pytest.mark.parametrize("path, health", [
+    # Yep Anywhere's own port, at any of its pages
+    ("/", "/health"), ("/sessions", "/health"), ("/projects/a/chat/b", "/health"),
+    # the Chat tab, under Home Assistant's path
+    ("/api/hassio_ingress/Ab_1-x/chat/", "/api/hassio_ingress/Ab_1-x/chat/health"),
+    ("/api/hassio_ingress/Ab_1-x/chat/projects/p/sessions/s", "/api/hassio_ingress/Ab_1-x/chat/health")])
+def test_the_starting_page_asks_the_health_of_the_address_it_was_opened_at(path, health):
+    harness = r"""
+const vm = require("vm");
+const [code, path] = process.argv.slice(1);
+const asked = []; let reloads = 0, ok = false, tick;
+const context = { location: { pathname: path, reload: () => { reloads += 1; } }, setInterval: (fn) => { tick = fn; },
+                  fetch: (url) => { asked.push(url); return Promise.resolve({ ok }); } };
+vm.runInNewContext(code, context);
+(async () => {
+  tick(); await new Promise(setImmediate);
+  const before = reloads;
+  ok = true; tick(); await new Promise(setImmediate);
+  console.log(JSON.stringify([asked, before, reloads]));
+})();
+"""
+    script = re.search(r"<script>(.*?)</script>", STARTING, re.S).group(1)
+    done = subprocess.run(["node", "-e", harness, script, path], capture_output=True, text=True, check=True)
+    assert json.loads(done.stdout) == [[health, health], 0, 1]
+
+
+def test_yep_at_its_own_address_is_told_of_no_path():
+    assert 'proxy_set_header X-Forwarded-Prefix "";' in YEP
 
 
 def test_a_genieacs_that_does_not_run_says_so_and_never_shows_a_bare_502():
     """It can be turned off too, and it starts after its database. Whoever opens its address then reads where to turn it
     on, and gets GenieACS by itself once it answers, asked at an address that needs no sign-in."""
     assert "error_page 502 504 =503 /genieacs-not-running.html;" in GENIEACS
+    assert "proxy_intercept_errors" not in NGINX
     where = GENIEACS[GENIEACS.index("location = /genieacs-not-running.html {"):]
     where = where[:where.index("}")]
     for line in ("internal;", "root /usr/share/ai-manager-shell;", 'add_header Cache-Control "no-store" always;'):
@@ -511,7 +585,7 @@ def test_genieacs_is_proxied_to_the_port_the_image_declares_and_the_devices_port
 
 def test_only_a_restore_upload_may_be_large():
     assert NGINX.count("client_max_body_size 1m;") == 1
-    assert NGINX.count("client_max_body_size 100m;") == 1  # Yep Anywhere's uploads
+    assert NGINX.count("client_max_body_size 100m;") == 2  # Yep Anywhere's uploads, at its port and in the Chat tab
     assert NGINX.count("client_max_body_size 1g;") == 1  # GenieACS's firmware uploads
     assert NGINX.count("client_max_body_size 2100m;") == 2
     assert NGINX.count("location ~ ^/admin/backup/[^/]+/plan$") == 2

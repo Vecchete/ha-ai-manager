@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<title>Yep Anywhere is not running</title>
+<title>Yep Anywhere is starting</title>
 <style>
 /* Home Assistant's two modes, in the colors of the app's bar (shell.css). */
 :root { --bar: #ffffff; --page: #fafafa; --rule: rgba(0, 0, 0, 0.12); --ink: #141414; --ink-soft: #5e5e5e; }
@@ -24,15 +24,17 @@ p { margin: 8px 0 0; color: var(--ink-soft); }
 </head>
 <body>
 <main>
-<h1>Yep Anywhere is not running</h1>
-<p>It is off or still starting. To turn it on, open AI Manager, go to About and use the switch under Features.</p>
+<h1>Yep Anywhere is starting</h1>
 <p>It opens here by itself once it runs.</p>
 </main>
 <script>
 // Yep Anywhere's own page takes this one's place once it answers. Nothing loads again before that, so whoever reads
-// this page, a screen reader too, is not interrupted.
+// this page, a screen reader too, is not interrupted. Yep Anywhere's health is at the root of its own address, and
+// under Home Assistant's path in the Chat tab.
+var tab = /^\/api\/hassio_ingress\/[^\/]+\/chat\//.exec(location.pathname);
+var health = tab ? tab[0] + "health" : "/health";
 setInterval(function () {
-  fetch("/health", { cache: "no-store" }).then(function (answer) { if (answer.ok) location.reload(); }).catch(function () {});
+  fetch(health, { cache: "no-store" }).then(function (answer) { if (answer.ok) location.reload(); }).catch(function () {});
 }, 5000);
 </script>
 </body>

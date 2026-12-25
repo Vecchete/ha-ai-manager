@@ -154,12 +154,31 @@ step "the page and Yep Anywhere answer"
 until_true 60 says https://127.0.0.1:8443/health "status 200"
 until_true 120 says https://127.0.0.1:3400/health "status 200"
 
-step "Yep Anywhere turned off says so at its address, and turned on it is back"
-agent /data/app/ai-manager/ai-manager system features yepanywhere off >/dev/null
-until_true 30 says https://127.0.0.1:3400/ "<h1>Yep Anywhere is not running</h1>"
-says https://127.0.0.1:3400/health "status 503" || fail "a stopped Yep Anywhere does not answer 503"
-agent /data/app/ai-manager/ai-manager system features yepanywhere on >/dev/null
-until_true 120 says https://127.0.0.1:3400/health "status 200"
+step "Home Assistant's address gets into the page and the chat, any other does not"
+docker network create --subnet 172.30.32.0/23 "$name-ingress" >/dev/null
+docker network connect --ip 172.30.33.10 "$name-ingress" "$name"
+# A request from the address $1 of that network. The rest of the line goes to curl.
+from() {
+    local address=$1
+    shift
+    docker run --rm --network "$name-ingress" --ip "$address" --entrypoint curl "$image" -s --max-time 10 "$@"
+}
+page=http://172.30.33.10:8099
+from 172.30.32.2 -fS -o /dev/null "$page/health"
+from 172.30.32.2 -fS -o /dev/null "$page/chat/health"
+# As Home Assistant's ingress asks: the app's path in a header, and cut off the address.
+ingress=/api/hassio_ingress/smoke
+chat=$(from 172.30.32.2 -fS -H "X-Forwarded-Prefix: $ingress" "$page/chat/")
+[[ $chat == *"$ingress/chat/assets/"* ]] || fail "the chat's page does not name its files under Home Assistant's path"
+[[ $chat != *'src="/assets/'* ]] || fail "the chat's page names a file at the root of Home Assistant's address"
+script=$(grep -oE '<script[^>]* src="[^"]*"' <<<"$chat" | sed -n '1s/.* src="\([^"]*\)"/\1/p')
+[[ $script == "$ingress/chat/"* ]] || fail "the chat's first script is at '$script'"
+code=$(from 172.30.32.2 -o /dev/null -w '%{http_code}' -H "X-Forwarded-Prefix: $ingress" "$page${script#"$ingress"}")
+[ "$code" = 200 ] || fail "the chat's first script answers $code"
+for path in health chat/; do
+    code=$(from 172.30.32.3 -o /dev/null -w '%{http_code}' "$page/$path")
+    [ "$code" = 403 ] || fail "another address got $code from the page's $path"
+done
 
 if [ "$arch" = amd64 ]; then
     step "GenieACS turned off says so at its address, and turned on it is back"
@@ -170,13 +189,6 @@ if [ "$arch" = amd64 ]; then
     agent /data/app/ai-manager/ai-manager system features genieacs on >/dev/null
     until_true 120 says https://127.0.0.1:3000/init "status 200"
 fi
-
-step "Home Assistant's address gets into the page, any other does not"
-docker network create --subnet 172.30.32.0/23 "$name-ingress" >/dev/null
-docker network connect --ip 172.30.33.10 "$name-ingress" "$name"
-docker run --rm --network "$name-ingress" --ip 172.30.32.2 --entrypoint curl "$image" -fsS -o /dev/null http://172.30.33.10:8099/health
-code=$(docker run --rm --network "$name-ingress" --ip 172.30.32.3 --entrypoint curl "$image" -s -o /dev/null -w '%{http_code}' http://172.30.33.10:8099/health)
-[ "$code" = 403 ] || fail "another address got $code from the page"
 
 step "what is sent to standard input arrives"
 printf '\n' | timeout -s KILL 10 docker attach --sig-proxy=false "$name" >/dev/null 2>&1 || true

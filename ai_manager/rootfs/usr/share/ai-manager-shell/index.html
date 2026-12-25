@@ -80,17 +80,22 @@
 <body>
 <header class="bar">
   <nav class="tabs" role="tablist" aria-label="AI Manager">
-    <button type="button" role="tab" id="tab-terminal" aria-controls="view-terminal" aria-selected="true">Terminal</button>
-    <button type="button" role="tab" id="tab-admin" aria-controls="view-admin" aria-selected="false" tabindex="-1">Admin<span class="dot" id="admin-dot" hidden></span></button>
+    <button type="button" role="tab" id="tab-chat" aria-controls="view-chat" aria-selected="true">Chat<span class="dot" hidden></span></button>
+    <button type="button" role="tab" id="tab-admin" aria-controls="view-admin" aria-selected="false" tabindex="-1">Admin<span class="dot" hidden></span></button>
+    <button type="button" role="tab" id="tab-terminal" aria-controls="view-terminal" aria-selected="false" tabindex="-1">Terminal</button>
   </nav>
 </header>
 <main>
-  <section id="view-terminal" role="tabpanel" aria-labelledby="tab-terminal">
-    <iframe id="terminal" title="Terminal" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+  <section id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <p class="starting" hidden>Chat is starting. The first start installs the agents and the servers, which takes a few minutes. This page opens as soon as it answers.</p>
+    <iframe id="chat" title="Chat" allow="clipboard-read; clipboard-write; fullscreen; microphone"></iframe>
   </section>
   <section id="view-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
-    <p id="starting" class="starting" hidden>AI Manager is starting. The first start installs the agents and the servers, which takes a few minutes. This page opens as soon as AI Manager answers.</p>
+    <p class="starting" hidden>AI Manager is starting. The first start installs the agents and the servers, which takes a few minutes. This page opens as soon as AI Manager answers.</p>
     <iframe id="admin" title="Admin"></iframe>
+  </section>
+  <section id="view-terminal" role="tabpanel" aria-labelledby="tab-terminal" hidden>
+    <iframe id="terminal" title="Terminal" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
   </section>
 </main>
 </body>
