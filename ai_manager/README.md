@@ -15,7 +15,7 @@ Please don't ask for one, and don't install the app without one.
 GitHub opens with everything filled in. Press **Generate token** at the end of the page, copy the token and paste it
 into the **Configuration** tab.
 
-The installation has **eight steps**, and only you can do them:
+The installation has **nine steps**, and only you can do them:
 [step by step, with pictures](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md), also for an AI chat that helps you.
 
 **You need**

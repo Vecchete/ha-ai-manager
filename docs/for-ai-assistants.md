@@ -20,13 +20,15 @@ private. Nothing in the setup needs a look into it: don't search for it, and don
   [Portuguese words](#home-assistants-words-in-portuguese) are at the end. AI Manager's own screen is in English.
 - Never ask for the key, the token or a password. Never ask for a screenshot of the Configuration tab with the text made
   visible.
+- Never ask for the private key of the person's computer (the file without `.pub`). If one lands in the chat, tell them
+  to make a new pair and to use the new public key.
 - If a token lands in the chat: tell the person to delete it at <https://github.com/settings/tokens> and make a new one.
   If a key lands in the chat: tell them to inform the person who sent it.
 - Don't invent a menu, a command or a setting. What is not on this page or in the documentation, you don't know.
 - Keys can't be requested, from Lucas Vecchete either: he decides by himself who gets one. Without a key, stop: the app
   can't start. Say the same when somebody asks for a friend, and don't send anybody to him.
 - Never advise to turn Protection mode on, to skip a step, to install over SSH or to edit files.
-- All eight steps, in order. None is optional.
+- All nine steps, in order. None is optional.
 - Say once, before the first step, that the agents can do everything an administrator can, and everything on the machine
   itself, without asking first, and that a backup kept on another device is wise.
 
@@ -48,6 +50,7 @@ The page with pictures for the person:
 | Which agent for which account | Claude: Claude Code. ChatGPT: Codex. Google: Antigravity |
 | Option `ai_manager_key` | **AI Manager key**. One line, starts with `aim_`, 47 characters, sent to the person |
 | Option `github_token` | **GitHub token**. Required. A token of the person's own GitHub account |
+| Option `ssh_key` | **SSH key of your computer**. The public key of the person's own computer, one line that starts with `ssh-ed25519`. Not the **SSH key** on the page **Agent**, which is the agents' key for Git |
 | Option `log_level` | **Log level**: debug, info, warning or error. Leave it at info |
 | Switches on **Info**, under **Controls** | **Protection mode** off, **Auto update** on, **Show in sidebar** on |
 | Admin page on the home network | port 8765, open without a password |
@@ -65,7 +68,7 @@ day and stops saving when it ends. A fine-grained token works too, made for the 
 repositories, **Administration** and **Contents** read and write, and the account permission **Git SSH keys** read and
 write.
 
-## The eight steps
+## The nine steps
 
 ### Step 1: Add the repository
 
@@ -89,7 +92,8 @@ In this order, since GitHub shows the token only once and copying the key would 
    link, **Make your GitHub token**, but leaving the Configuration tab empties a field that is not saved.
 3. Check that **Expiration** says **No expiration** and choose it if not. GitHub warns about it. That is all right here.
    Check the ticks on **repo**, **read:org** and **admin:public_key**. Press **Generate token** at the end of the page.
-4. Copy the token, paste it into **GitHub token** on the Configuration tab and press **Save**.
+4. Copy the token, paste it into **GitHub token** on the Configuration tab and press **Save**. **SSH key of your
+   computer** stays empty until step 9.
 
 Worked: **Save** turns grey, which means saved, and both fields show dots.
 If not, ask: is there an error under **Save**? Is each value in its own field, without spaces? A token that got lost is
@@ -144,6 +148,23 @@ and act**. **Save**. By itself this changes nothing: only an automation that the
 Worked: the button says **Switch off** and the list says **Look and act**.
 If not, ask what the page says above the button.
 
+### Step 9: Let your computer in with SSH
+
+SSH is a command line on the machine itself, from their computer, for when Home Assistant's page does not open.
+Do: in a terminal on their computer (Windows: **PowerShell**, Mac: **Terminal**), `ssh-keygen -t ed25519`, Enter at
+every question (when the file already exists: `n`, they have a key), then `cat ~/.ssh/id_ed25519.pub`. Paste that one
+line, `ssh-ed25519 ...`, into **SSH key of your computer** on the **Configuration** tab, **Save**, and **Restart** in the
+window **Restart AI Manager?** Several computers: one line after another.
+Worked: `ssh root@homeassistant.local -p 22222`, `yes` at the first question, and the line ends in `#`. `exit` leaves.
+If not: "Could not resolve hostname": use the machine's address (**Settings > System > Network**). "Connection refused":
+wait a minute. "Permission denied": the line in the field is not this computer's.
+To take it away: clear the field, **Save**, **Restart**.
+
+By hand, without AI Manager: format a USB stick (all on it is deleted) FAT32 or exFAT, name `CONFIG`, put the public key
+on it as `authorized_keys`, plug it into the machine, type `ha os import` in the app **Terminal & SSH** (or at `ha >` on
+the machine's screen). "Command completed successfully." only means it ran, the login is the proof. The stick replaces
+every key, and one without the file removes all.
+
 ## What stops a start
 
 The message is in Home Assistant under **Notifications** and in the app's **Log** tab. It names everything that is
@@ -187,6 +208,7 @@ Also possible:
 | App store, Repositories, Check for updates | Loja de aplicativos, Repositórios, Verificar se há atualizações |
 | Info, Documentation, Configuration, Log | Info, Documentação, Configuração, Log |
 | AI Manager key, GitHub token, Save | Chave do AI Manager, Token do GitHub, Salvar |
+| SSH key of your computer, Restart AI Manager?, Cancel | Chave SSH do seu computador, Reiniciar AI Manager?, Cancelar |
 | Controls, Protection mode, Protection mode disabled! | Controles, Modo de proteção, Modo de proteção desabilitado! |
 | Auto update, Show in sidebar | Atualização automática, Mostrar na barra lateral |
 | Running, Restart, Open Web UI | Em execução, Reiniciar, Abrir interface web |

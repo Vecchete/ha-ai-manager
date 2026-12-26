@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.16.0
+
+- New field **SSH key of your computer** on the **Configuration** tab. Paste the public key of your computer, press
+  **Save** and restart. Your computer can then open the command line of the machine itself, as root, on port 22222.
+  Clear the field to close that again. The installation has this as its ninth step:
+  [step 9 of the guide](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md#step-9-let-your-computer-in-with-ssh)
+  also shows how to do it by hand.
+- With AI Manager's own update at the same time:
+  - `my-house` can hold your house in numbers, such as the size of each room. Give an agent your floor plan: it writes
+    down the sizes and draws each floor for you to check.
+  - The agents understand Portuguese of Brazil in every job.
+  - Text in a picture is read with its accents, in every language with Latin letters.
+  - The agents know how to work with the routers of about twenty more brands.
+
 ## 0.15.0
 
 - AI Manager now talks to Home Assistant over the connection Home Assistant made for apps. The old one is there in case

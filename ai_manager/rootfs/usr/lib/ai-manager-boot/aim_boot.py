@@ -962,6 +962,7 @@ class Boot:
             "github_token": str(options.get("github_token") or ""),
             "supervisor_token": token,
             "log_level": str(options.get("log_level") or "info"),
+            "ssh_key": str(options.get("ssh_key") or ""),
             "exposed_ports": exposed,
             "fronted_ports": image["fronted"],
             "host_ip": address,

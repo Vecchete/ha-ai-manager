@@ -1,5 +1,5 @@
 {
-  "version": "0.15.0",
+  "version": "0.16.0",
   "contract": 4,
   "stdin": true,
   "fronted": {"3400": 3402, "3000": 3001}

@@ -1,5 +1,5 @@
 name: AI Manager
-version: "0.15.0"
+version: "0.16.0"
 image: "ghcr.io/vecchete/ai-manager"
 slug: ai_manager
 description: Claude Code, Codex and Antigravity for Home Assistant, with their MCP servers, accounts and an admin page.
@@ -141,8 +141,12 @@ backup_exclude:
   - "home/.local/share/ai-manager/lsp/**"
 options:
   ai_manager_key: ""
+  ssh_key: ""
   log_level: info
 schema:
   ai_manager_key: password?
   github_token: password
+  # A public key is no secret, and the person sees whether it is whole. With a default in options, the field shows
+  # without "Show unused optional configuration options".
+  ssh_key: str?
   log_level: list(debug|info|warning|error)
