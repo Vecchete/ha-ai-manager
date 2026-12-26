@@ -174,6 +174,9 @@ Also possible:
 ## After the setup
 
 - First question to try in **Chat**: "Which devices in my house are not answering, and why?"
+- The agents can also operate the router, for example give every smart device a fixed address. The brands and the one
+  thing the person prepares:
+  <https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#your-router>
 - Documentation: the app's **Documentation** tab, or
   <https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md>
 - To report a problem: <https://github.com/Vecchete/ha-ai-manager/issues>. Everybody can read an issue, so it never

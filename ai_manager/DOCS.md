@@ -324,6 +324,26 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
 Don't use it for what a plain automation can do, for what must happen at once, or where a wrong answer could hurt
 somebody. It needs version 0.8.0 of the app or newer.
 
+## Your router
+
+The agents can operate your router. Ask in your own words, for example:
+
+- "Give all my smart devices a fixed address."
+- "Which ports are open to the internet, and who opened them?"
+- "Make the router send every device to AdGuard for its names."
+- "Turn the guest Wi-Fi off."
+
+They do that on **FRITZ!Box**, **Ubiquiti** UniFi and EdgeRouter, **TP-Link** and **Mercusys** routers, **TP-Link
+Omada** and **Deco**, **ASUS**, and **Linksys** with its Velop meshes. What can be changed depends on the model. Ask
+"what can you do on my router?". On another brand they can do less. Ask anyway.
+
+The first time, the agent finds out which router you have and says what to prepare. You type the router's password in
+the tab **Terminal**, never in the chat. It goes into `my-house`, encrypted.
+
+Before a change, the agent shows what will change and what you will notice. Afterwards it reads the router again, and
+it can take most of its changes back. Many routers let only one person in at a time, so close the router's own page and
+app first.
+
 ## The ports
 
 Home Assistant reaches the chat, the admin page and the terminal with your login. **An install also opens 20 ports on

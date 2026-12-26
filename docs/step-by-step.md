@@ -298,6 +298,7 @@ The documentation has a chapter on each of these:
 - [The first hour](../ai_manager/DOCS.md#the-first-hour)
 - [my-house](../ai_manager/DOCS.md#my-house), your private place on GitHub
 - [Agents and accounts](../ai_manager/DOCS.md#agents-and-accounts)
+- [Your router](../ai_manager/DOCS.md#your-router), what the agents can do on it, and for which brands
 - [The ports](../ai_manager/DOCS.md#the-ports), what is open on your home network and how to close it
 - [Backup and Restore](../ai_manager/DOCS.md#backup-and-restore)
 - [Stopping and removing](../ai_manager/DOCS.md#stopping-and-removing)
