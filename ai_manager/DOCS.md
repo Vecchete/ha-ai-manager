@@ -287,13 +287,19 @@ Assistant, the two kinds of memory, tasks, reading web pages and web search are 
 were left off for the memory's sake, and one click turns them on. Tools that need a key or a sign-in, such as Brave
 Search, Google Maps, Microsoft 365 or Spotify, wait until you add yours.
 
+- Each row says in one sentence what the tool does. The **i** beside its name says what to know before you use it,
+  such as what it needs, what it costs and where your data goes. It also says where the tool runs and how much of an
+  agent's memory of a conversation it takes.
 - A switch turns a tool on or off for all agents. **Apply** makes it happen, **Discard** forgets it.
-- A tool that needs a key waits for it. Its key button says where to get the key. **Forget** takes a saved one away.
+- A tool that is not installed has **Install** in place of its switch. The bin **uninstalls** a tool. The page asks
+  first, and the tool's data, settings and keys stay.
+- A tool that needs a key says **Needs credentials**. Press **Add them**: it says where to get the key. **Change them**
+  replaces a saved one.
 - **Microsoft 365** and **Spotify** work with your account there. Turn the tool on, press **Sign in** in its row and
   follow the steps, on a computer or a phone. The row then says who is signed in. Spotify needs an app of your own,
   which is free: the steps say how to make it. It also ends every sign-in after six months. Home Assistant tells you two
   weeks before, and **Sign in again** gives you the next six.
-- The **i** of a tool says what it is for and what it installs, with its log and a restart button.
+- The round arrow beside the page's title restarts the tools that are on.
 - The keys are stored encrypted in the app's data. The eye beside a saved key shows it.
 
 **GenieACS** manages routers and access points that speak TR-069. It only matters if you manage such devices with
@@ -547,8 +553,9 @@ What stays, for you to remove if you want:
   number under **Network**, and press **Start**.
 - **Start ends with "An unknown error occurred"**: press it once more. It is mostly a port in use too, and then Home
   Assistant names it.
-- **A tool stays on Starting**: its install has not finished, or failed. Its **i** shows the message and the log.
-- **A tool waits for a key**: its key button says which one and where to get it.
+- **A tool says Not running**: wait a moment, or press the round arrow beside the title of the **MCP** page. When a
+  change on that page failed, **What happened** shows why. You can also ask an agent to find the reason.
+- **A tool says Needs credentials**: press **Add them** in its row. It says which key and where to get it.
 - **My house needs a look**: the **Resources** page says what is wrong.
 - **Your my-house is public on GitHub**: AI Manager does not use it until it is private. The notification says how to
   change that.
