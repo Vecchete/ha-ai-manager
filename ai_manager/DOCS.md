@@ -340,9 +340,9 @@ Omada** and **Deco**, **ASUS**, and **Linksys** with its Velop meshes. What can 
 The first time, the agent finds out which router you have and says what to prepare. You type the router's password in
 the tab **Terminal**, never in the chat. It goes into `my-house`, encrypted.
 
-Before a change, the agent shows what will change and what you will notice. Afterwards it reads the router again, and
-it can take most of its changes back. Many routers let only one person in at a time, so close the router's own page and
-app first.
+Before a change, the agent shows what will change and what you will notice. Afterwards it reads the router again and
+tells you if anything else changed with it. It can take most of its changes back. Many routers let only one person in
+at a time, so close the router's own page and app first.
 
 ## The ports
 
