@@ -201,7 +201,8 @@ The app's screen has three tabs:
   and **About**. **Automations** and **GenieACS** have pages of their own. **Chat**, at the foot of the sidebar, opens
   the chat alone, in a new browser tab.
 - **Terminal**: a command line, where the agents run too. Closing the page does not end a running session. It keeps
-  50000 lines, takes the mouse, and sends and receives files with `sz` and `rz`.
+  50000 lines, takes the mouse, and sends and receives files with `sz` and `rz`. While Claude Code, Codex or
+  Antigravity runs there, the bar at the bottom shows the title it gives itself, before the clock.
 
 ## my-house
 

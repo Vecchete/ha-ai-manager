@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -279,8 +280,47 @@ def test_the_agent_user_and_its_terminal():
     assert ttyd.rstrip().endswith("/usr/bin/ai-manager terminal") and "with-contenv" not in ttyd
     tmux = (APP / "rootfs" / "etc" / "tmux.conf").read_text(encoding="utf-8")
     for line in ('set -g default-command "/bin/bash -l"', "set -g history-limit 50000", "set -g mouse on",
-                 'set -g status-style "bg=#1f2430,fg=#c8d0e0"', 'set -g status-right "%H:%M %d-%b"'):
+                 'set -g status-style "bg=#1f2430,fg=#c8d0e0"'):
         assert line in tmux, line
+
+
+@pytest.mark.skipif(not shutil.which("tmux"), reason="needs tmux")
+def test_the_bar_of_the_terminal_shows_the_title_of_a_running_agent_only(tmp_path):
+    """The browser's title is fixed, so what an agent writes into its title shows before the clock."""
+    tmux = ["tmux", "-S", str(tmp_path / "s"), "-f", str(APP / "rootfs" / "etc" / "tmux.conf")]
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LANG": "C.UTF-8", "TERM": "xterm-256color"}
+
+    def run(*words):
+        return subprocess.run([*tmux, *words], env=env, capture_output=True, text=True, check=True).stdout.rstrip("\n")
+
+    def bar(program, title):
+        # The title comes as a program sets it, with its escape sequence: tmux's own select-pane -T expands formats.
+        given = tmp_path / "title"
+        given.write_text(title, encoding="utf-8")
+        script = tmp_path / "run.sh"
+        script.write_text(f'printf "\\033]2;%s\\007" "$(cat {given})"\nexec -a {program} sleep 30\n', encoding="utf-8")
+        pane = run("new-session", "-d", "-P", "-F", "#{pane_id}", "-x", "80", "-y", "10", f"bash {script}")
+        said = "#{pane_current_command} #{pane_title}"
+        deadline = time.monotonic() + 10
+        while run("display-message", "-p", "-t", pane, said) != f"{program} {title}":
+            assert time.monotonic() < deadline, (program, run("display-message", "-p", "-t", pane, said))
+            time.sleep(0.05)
+        template = run("show-options", "-gv", "status-right").replace("%H:%M %d-%b", "CLOCK")
+        return run("display-message", "-p", "-t", pane, template)
+
+    try:
+        for program in ("claude", "codex", "agy", "2.1.358"):
+            assert bar(program, "🔔 homeassistant") == "🔔 homeassistant  CLOCK", program
+        assert bar("sleep", "left behind") == "CLOCK"
+        assert bar("claude", socket.gethostname()) == "CLOCK"
+        # Nothing of a title is a style, a format or a command for tmux.
+        ran = tmp_path / "ran"
+        assert bar("claude", "a #[fg=red]b #{host}") == "a ##[fg=red]b ##{host}  CLOCK"
+        bar("claude", f"#(touch {ran})")
+        assert not ran.exists()
+        assert len(bar("claude", "x" * 200)) == len("x" * 40 + "…  CLOCK")
+    finally:
+        subprocess.run([*tmux, "kill-server"], env=env, capture_output=True, check=False)
 
 
 def _run_script(tmp_path, script, zone):
