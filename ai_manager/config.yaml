@@ -141,12 +141,8 @@ backup_exclude:
   - "home/.local/share/ai-manager/lsp/**"
 options:
   ai_manager_key: ""
-  ssh_key: ""
   log_level: info
 schema:
   ai_manager_key: password?
   github_token: password
-  # A public key is no secret, and the person sees whether it is whole. With a default in options, the field shows
-  # without "Show unused optional configuration options".
-  ssh_key: str?
   log_level: list(debug|info|warning|error)

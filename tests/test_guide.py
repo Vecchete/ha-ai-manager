@@ -25,7 +25,7 @@ def anchors(text: str) -> set[str]:
 
 
 @pytest.mark.parametrize("name, mark", [("step-by-step.md", "##"), ("for-ai-assistants.md", "###")])
-def test_the_nine_steps_stand_in_order_with_what_they_ask_for(name, mark):
+def test_the_eight_steps_stand_in_order_with_what_they_ask_for(name, mark):
     parts = re.split(rf"(?m)^{mark} Step (\d): .+$", PAGES[name])
     numbers, bodies = parts[1::2], parts[2::2]
     assert numbers == [str(number) for number in range(1, len(STEPS) + 1)]
@@ -71,27 +71,6 @@ def test_every_link_inside_the_pages_arrives(name):
         assert there.is_file(), target
         if anchor:
             assert anchor in anchors(there.read_text(encoding="utf-8")), target
-
-
-@pytest.mark.parametrize("text", [GUIDE.split("\n## Step 9:")[1].split("\n## Say hello")[0],
-                                  ASSISTANT.split("\n### Step 9:")[1].split("\n## ")[0]], ids=["guide", "assistant"])
-def test_the_last_step_says_how_the_computer_gets_in(text):
-    for words in ("ssh-keygen -t ed25519", "cat ~/.ssh/id_ed25519.pub", "**SSH key of your computer**", "**Save**",
-                  "ssh root@homeassistant.local -p 22222", "`CONFIG`", "authorized_keys", "ha os import"):
-        assert words in text, words
-
-
-def test_the_guide_covers_every_computer_and_the_way_back():
-    step = GUIDE.split("\n## Step 9:")[1].split("\n## Say hello")[0]
-    for words in ("PowerShell", "Mac", "Linux", "Could not resolve hostname", "Connection refused", "Permission denied",
-                  "Command completed successfully.", "**Restart AI Manager?**", "Everything on the stick is deleted",
-                  "FAT32 or exFAT", "clear"):
-        assert words in step, words
-
-
-def test_the_assistant_never_asks_for_the_private_key():
-    said = " ".join(ASSISTANT.split())
-    assert "Never ask for the private key" in said and "make a new pair" in said
 
 
 def test_the_text_to_paste_leads_to_a_file_that_is_there():

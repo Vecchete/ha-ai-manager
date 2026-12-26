@@ -1349,9 +1349,8 @@ def test_the_hand_over_carries_options_ports_address_and_the_image(tmp_path, ser
                                     {"primary": True, "ipv4": {"address": ["192.0.2.7/23"]}}]},
                     {"hostname": "homeassistant", "operating_system": "Home Assistant OS"})
     # an option an older version saved stays in options.json and is not handed over
-    payload = boot.handover({"github_token": "ghp_x", "home_repository": "me/home", "log_level": "debug",
-                             "ssh_key": "ssh-ed25519 AAAAexample desk"}, "tok")
-    assert payload == {"github_token": "ghp_x", "supervisor_token": "tok", "ssh_key": "ssh-ed25519 AAAAexample desk",
+    payload = boot.handover({"github_token": "ghp_x", "home_repository": "me/home", "log_level": "debug"}, "tok")
+    assert payload == {"github_token": "ghp_x", "supervisor_token": "tok",
                        "log_level": "debug", "exposed_ports": {"8443/tcp": 8765, "3400/tcp": 3401, "8090/tcp": None},
                        "fronted_ports": {},
                        "host_ip": "192.0.2.7", "host_name": "homeassistant",
@@ -1423,7 +1422,6 @@ def test_a_supervisor_that_does_not_answer_still_gives_a_hand_over(tmp_path, ser
     boot.supervisor = down
     payload = boot.handover({}, "tok")
     assert payload["exposed_ports"] == {} and payload["host_ip"] == "" and payload["log_level"] == "info"
-    assert payload["ssh_key"] == ""
     assert payload["host_name"] == ""
     assert payload["app"]["slug"] == "local_ai_manager"
     assert len(boot.problems) == 3

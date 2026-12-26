@@ -29,7 +29,6 @@ Five things to ask it:
   included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
 - **Internet** and a free **GitHub account**.
-- **Your own computer**, with Windows, macOS or Linux, for the last step of the installation.
 - **An account for the AI**: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
   account, which works without a paid plan. An API key of one of them works too.
 
@@ -63,7 +62,7 @@ GitHub. [The documentation](ai_manager/DOCS.md#what-leaves-your-house) lists all
 **Never installed an app before?** [Step by step, with pictures](docs/step-by-step.md) shows every click. An AI chat such
 as ChatGPT, Claude or Gemini can take you through it: that page has the text to paste.
 
-Do all nine steps, in this order. None is optional.
+Do all eight steps, in this order. None is optional.
 
 1. Press the button. Or open **Settings > Apps**, press **Install app**, choose **Repositories** in the menu at the top
    right, press **Add** and paste `https://github.com/Vecchete/ha-ai-manager`.
@@ -89,9 +88,6 @@ Do all nine steps, in this order. None is optional.
    enough, and it opens **Chat**. More can follow later, in **Admin** under **Agent**. Press **Open Admin** at the end.
 8. Open **Automations**, press **Switch on**, choose **Look and act** and press **Save**. Your automations can then ask
    an agent.
-9. Let your computer in with SSH: a command line on the machine itself, for when Home Assistant's page does not
-   open. Paste your computer's public key into **SSH key of your computer** on the **Configuration** tab, press
-   **Save** and restart the app. [How to make the key](docs/step-by-step.md#step-9-let-your-computer-in-with-ssh).
 
 Now open **Chat**, start a new session with an agent, and ask. The **Terminal** tab is the second way: run `claude`,
 `codex` or `agy` there. [DOCS.md](ai_manager/DOCS.md) has the four steps for the token, the first hour, the ports,

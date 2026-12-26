@@ -75,39 +75,26 @@ STEPS = [("https://github.com/Vecchete/ha-ai-manager",), ("Install **AI Manager*
          ("**Info** tab", "**Protection mode** off", "operating system", "needs no SSH"),
          ("**Auto update** and **Show in sidebar** on",), ("Press **Start**", "**Open Web UI**"),
          ("**Google Gemini**", "add your AI account"),
-         ("Open **Automations**", "press **Switch on**", "**Look and act**", "press **Save**"),
-         ("**SSH key of your computer**", "**Configuration** tab", "**Save**")]
+         ("Open **Automations**", "press **Switch on**", "**Look and act**", "press **Save**")]
 
 
 @pytest.mark.parametrize("text", [PAGES["README.md"].split("\n## Install\n")[1].split("\n## ")[0], section("Install")])
 def test_every_step_of_the_installation_is_asked_for(text):
     steps = [" ".join(step.split()) for step in re.findall(r"(?ms)^\d\. (.+?)(?=^\S|\Z)", text)]
-    assert len(steps) == len(STEPS) == 9
+    assert len(steps) == len(STEPS) == 8
     for number, (step, wanted) in enumerate(zip(steps, STEPS), 1):
         for words in wanted:
             assert words in step, (number, words)
         assert not re.search(r"(?i)optional|you can also|if you (want|like)", step), number
     said = " ".join(text.split())
-    assert "Do all nine steps, in this order. None is optional" in said
+    assert "Do all eight steps, in this order. None is optional" in said
 
 
 def test_other_pages_name_the_steps_by_their_right_number():
     said = " ".join(DOCS.split())
     assert "**Protection mode** off" in STEPS[4 - 1] and "Open **Automations**" in STEPS[8 - 1]
-    assert "**SSH key of your computer**" in STEPS[9 - 1]
-    assert {number for number in re.findall(r"[Ss]tep (\d)", said)} == {"4", "8", "9"}
-    assert "**nine steps**" in PAGES["ai_manager/README.md"]
-
-
-def test_the_documentation_says_what_ssh_from_your_computer_is():
-    said = " ".join(section("SSH: the machine's command line from your computer").split())
-    for words in ("root", "port 22222", "keys only", "home network", "survives updates", "one after another",
-                  "not how the agents work", "clear **SSH key of your computer**",
-                  "docs/step-by-step.md#step-9-let-your-computer-in-with-ssh"):
-        assert words in said, words
-    assert DOCS.index("\n## Root access") < DOCS.index("\n## SSH: ") < DOCS.index("\n## Stopping and removing")
-    # The keys stay on the system when the app goes.
-    assert "**SSH key of your computer**" in " ".join(section("Stopping and removing").split())
+    assert {number for number in re.findall(r"[Ss]tep (\d)", said)} == {"4", "8"}
+    assert "**eight steps**" in PAGES["ai_manager/README.md"]
 
 
 @pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
@@ -138,7 +125,7 @@ def test_the_refusal_is_said_in_step_4_and_under_problems():
 @pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
 def test_nothing_says_the_system_can_be_closed_again_or_that_two_ports_are_open(name):
     said = " ".join(PAGES[name].split())
-    assert not re.search(r"(?i)protection mode\*\* on|turn protection mode on|to take it back|\bneeds? (an )?ssh\b|"
+    assert not re.search(r"(?i)protection mode\*\* on|turn protection mode on|to take it back|with an ssh key|port 22222|"
                          r"two (network )?ports|stays closed|ports are closed|system's shell is closed", said)
 
 

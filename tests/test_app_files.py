@@ -125,27 +125,10 @@ def test_the_app_takes_standard_input_and_says_so():
 
 
 def test_the_options_are_the_ones_the_engine_reads():
-    assert CONFIG["options"] == {"ai_manager_key": "", "ssh_key": "", "log_level": "info"}
-    # "password?": neither hidden among the optional fields nor in the way of a start. A public key is no secret.
-    assert CONFIG["schema"] == {"ai_manager_key": "password?", "github_token": "password", "ssh_key": "str?",
+    assert CONFIG["options"] == {"ai_manager_key": "", "log_level": "info"}
+    # "password?": neither hidden among the optional fields nor in the way of a start
+    assert CONFIG["schema"] == {"ai_manager_key": "password?", "github_token": "password",
                                 "log_level": "list(debug|info|warning|error)"}
-    assert list(CONFIG["schema"]) == ["ai_manager_key", "github_token", "ssh_key", "log_level"]
-
-
-@pytest.mark.parametrize("language, name, words", [
-    ("en", "SSH key of your computer",
-     ("public key of your computer", "starts with ssh-ed25519", "as root, on port 22222", "at its next start",
-      "one after another", "Never paste a private key", "Clear the field", "step 9 of the guide")),
-    ("pt-BR", "Chave SSH do seu computador (SSH key of your computer)",
-     ("chave pública do seu computador", "começa com ssh-ed25519", "como root, na porta 22222",
-      "próxima inicialização", "uma após a outra", "Nunca cole a chave privada", "Apague o campo", "passo 9 do guia"))])
-def test_the_field_for_the_computers_key_says_what_goes_in_and_what_it_does(language, name, words):
-    translations = yaml.safe_load((APP / "translations" / f"{language}.yaml").read_text(encoding="utf-8"))
-    field = translations["configuration"]["ssh_key"]
-    assert field["name"] == name
-    for part in words:
-        assert part in field["description"], part
-    assert len(field["description"]) < 480 and "://" not in field["description"]
 
 
 @pytest.mark.parametrize("language, name, words", [

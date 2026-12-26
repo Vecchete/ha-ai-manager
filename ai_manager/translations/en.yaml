@@ -5,9 +5,6 @@ configuration:
   github_token:
     name: "GitHub token"
     description: "A token of your own free GitHub account. Make it before you fill in this page: open the Info tab and press Make your GitHub token. GitHub opens with everything filled in. AI Manager does not start without it. With it, AI Manager makes one private repository on your account, my-house, the main place for what it knows about your house. After the first start this field only says that the token is stored. Type a new one to replace it."
-  ssh_key:
-    name: "SSH key of your computer"
-    description: "The public key of your computer, one line that starts with ssh-ed25519. With it, your computer can open the command line of the machine itself, as root, on port 22222. AI Manager puts it there at its next start. For several computers, paste their lines one after another. Never paste a private key. Clear the field to take the keys out again. Step by step: step 9 of the guide on GitHub."
   log_level:
     name: "Log level"
     description: "How much the app writes to its log."

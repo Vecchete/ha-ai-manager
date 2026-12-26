@@ -39,8 +39,7 @@ right of the text and paste it into the chat.
   account. The Google account works without a paid plan, with a limit for each week. An API key of one of them works too.
   That is a password for programs, and every use of it is billed. AI Manager itself costs nothing.
   [What it costs](../ai_manager/DOCS.md#what-it-costs) says more.
-- A computer is easier than a phone, because you copy long lines.
-- **Your own computer**, with Windows, macOS or Linux, for the last step.
+- A computer is easier than a phone, because you copy two long lines.
 
 Know this before you start:
 
@@ -138,14 +137,14 @@ made smaller. Your page may not have **Configure SSO**.
 
 Go back to the **Configuration** tab in Home Assistant, where your key already is.
 
-3. Paste the token into **GitHub token**. Leave **SSH key of your computer** empty. That is step 9.
+3. Paste the token into **GitHub token**.
 4. Press **Save**.
 
-![The Configuration tab. The mark 1 is on the tab, the mark 2 on the field AI Manager key, the mark 3 on the field GitHub token, both filled in and shown as dots, and the mark 4 on the button Save. The field SSH key of your computer is empty.](pictures/configuration.png)
+![The Configuration tab. The mark 1 is on the tab, the mark 2 on the field AI Manager key, the mark 3 on the field GitHub token, both filled in and shown as dots, and the mark 4 on the button Save.](pictures/configuration.png)
 
 **Done when**: **Save** turns grey and both fields still show dots.
 
-The key goes into the first field, the token into the second, each one whole. Did the token get lost on the way? Make
+The key goes into the upper field, the token into the lower one, each one whole. Did the token get lost on the way? Make
 a new one with the same link, and delete the lost one at <https://github.com/settings/tokens>.
 
 ## Step 4: Turn Protection mode off
@@ -247,87 +246,6 @@ By itself this changes nothing in your house. **Look and act** means that an aut
 when you write that in the automation.
 [Automations that ask an agent](../ai_manager/DOCS.md#automations-that-ask-an-agent) says how.
 
-## Step 9: Let your computer in with SSH
-
-SSH is a command line on the machine itself, as its highest user, from your computer. It is the way in when Home
-Assistant's page does not open. Your computer shows who it is with a key: a pair of files, of which only the public one
-leaves your computer.
-
-### Make the key on your computer
-
-1. Open a terminal. On Windows it is **PowerShell**, on a Mac **Terminal**, on Linux a terminal.
-2. Type `ssh-keygen -t ed25519` and press Enter. Press Enter at every question. If it says that the file already
-   exists, type `n` and press Enter: you have a key.
-3. Type `cat ~/.ssh/id_ed25519.pub` and press Enter. Copy the whole line it shows. It starts with `ssh-ed25519`.
-
-### Give it to AI Manager
-
-4. In Home Assistant, open **Settings > Apps > AI Manager** and press the **Configuration** tab.
-5. Paste the line into **SSH key of your computer**. Several computers go in one after another.
-6. Press **Save**.
-7. Home Assistant asks **Restart AI Manager?** Press **Restart**. If an agent is at work, press **Cancel**, and press
-   **Restart** on the **Info** tab when it is done.
-
-![The Configuration tab of AI Manager. The mark 4 is on the tab, the mark 5 on the field SSH key of your computer with a public key in it, and the mark 6 on the button Save.](pictures/ssh-key-field.png)
-
-![The window Restart AI Manager? of Home Assistant. The mark 7 is on the button Restart, next to Cancel.](pictures/ssh-restart.png)
-
-### Try it
-
-8. In the terminal of your computer, type `ssh root@homeassistant.local -p 22222` and press Enter.
-9. The first time, it asks whether to go on. Type `yes` and press Enter.
-
-**Done when**: the line ends in `#`. You are on the machine. Type `exit` to leave.
-
-| If it says | What to do |
-|---|---|
-| `Could not resolve hostname` | Use the machine's address in place of `homeassistant.local`, such as `ssh root@192.0.2.7 -p 22222`. **Settings > System > Network** shows the address, and so does your router's list of devices. |
-| `Connection refused` | AI Manager is still starting. Wait a minute and try again. A notification **AI Manager: the SSH key** says when something in the field is wrong. |
-| `Permission denied` | The line in the field is not the key of this computer. Copy it again as above, paste it, **Save**, **Restart**. |
-
-The field takes the public key only, from the file whose name ends in `.pub`. The other file is your private key. It
-stays on your computer.
-
-### By hand, in Home Assistant OS
-
-This is how Home Assistant itself does it. Use it when AI Manager does not run, or when you want to know how it works.
-You need a USB stick, and the key from above.
-
-1. **Everything on the stick is deleted.** Format it FAT32 or exFAT, with the name `CONFIG`, in capitals, as your row
-   says.
-
-   | Your computer | How to format the stick |
-   |---|---|
-   | Windows | In File Explorer, right-click the stick, **Format**, choose the file system, type `CONFIG` as the volume label, **Start** |
-   | Mac | In **Disk Utility**, choose the stick, **Erase**, name it `CONFIG`, format **MS-DOS (FAT)** or **ExFAT** |
-   | Linux | In **Disks**, choose the stick and format it as FAT with the name `CONFIG` |
-
-2. Put your public key on the stick, in a file called `authorized_keys`, with nothing after the name. Type the line of
-   your computer. On Windows, put the letter of the stick in place of `D:`. On Linux, put the place where it shows the
-   stick.
-
-   | Your computer | The line |
-   |---|---|
-   | Windows (PowerShell) | `copy ~/.ssh/id_ed25519.pub D:\authorized_keys` |
-   | Mac | `cp ~/.ssh/id_ed25519.pub /Volumes/CONFIG/authorized_keys` |
-   | Linux | `cp ~/.ssh/id_ed25519.pub /media/$USER/CONFIG/authorized_keys` |
-
-3. Eject the stick and plug it into the machine that runs Home Assistant. A virtual machine needs the stick passed
-   through to it.
-4. Open the command line of Home Assistant OS. Either install the app **Terminal & SSH** under **Settings > Apps**,
-   press **Start** and then **Open Web UI**. Or use a keyboard and a screen on the machine, which shows `ha >`.
-5. Type `ha os import` and press Enter. It says "Command completed successfully.", which means only that it ran. Your
-   login is the proof: try it as above. Then pull the stick out.
-
-![The window of the app Terminal & SSH. The mark 5 is on the command ha os import. Its answer stands below.](pictures/ssh-import.png)
-
-What is on the stick replaces every key the system had, so one stick holds all of them, one per line. A stick without
-the file takes all keys away and stops SSH. AI Manager puts the keys of its field back at its next start.
-
-### Take a computer's access away
-
-To take it away, clear **SSH key of your computer**, press **Save** and then **Restart**.
-
 ## Say hello
 
 1. Press the **Chat** tab. Type a question into the large box.
@@ -381,7 +299,6 @@ The documentation has a chapter on each of these:
 - [my-house](../ai_manager/DOCS.md#my-house), your private place on GitHub
 - [Agents and accounts](../ai_manager/DOCS.md#agents-and-accounts)
 - [The ports](../ai_manager/DOCS.md#the-ports), what is open on your home network and how to close it
-- [SSH](../ai_manager/DOCS.md#ssh-the-machines-command-line-from-your-computer) from your computer to the machine
 - [Backup and Restore](../ai_manager/DOCS.md#backup-and-restore)
 - [Stopping and removing](../ai_manager/DOCS.md#stopping-and-removing)
 - [Problems](../ai_manager/DOCS.md#problems)

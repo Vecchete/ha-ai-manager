@@ -33,7 +33,6 @@ You can ask in your own language. The house instructions are written in English 
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
 - **Internet**, all the time.
 - A free **GitHub account**.
-- **Your own computer**, with Windows, macOS or Linux, for the last step of the installation.
 - An account for the AI: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
   account, which works without a paid plan. An API key of one of them works too.
 
@@ -90,7 +89,7 @@ Never installed an app before? [Step by step, with pictures](https://github.com/
 shows every click. An AI chat such as ChatGPT, Claude or Gemini can take you through it: that page has the text to
 paste.
 
-Do all nine steps, in this order. None is optional: the agents count on every one of them, and only a person can do
+Do all eight steps, in this order. None is optional: the agents count on every one of them, and only a person can do
 them.
 
 1. Press the button above. Or open **Settings > Apps**, press **Install app**, choose **Repositories** in the menu at
@@ -109,10 +108,6 @@ them.
    under **Agent**. Press **Open Admin** at the end.
 8. Open **Automations** and press **Switch on**. Then, under **Limits**, choose **Look and act** at **Automations may**
    and press **Save**. Now your automations can ask an agent. **Automations that ask an agent** says how.
-9. Let your computer in with SSH. In a terminal on your computer, type `ssh-keygen -t ed25519`, then
-   `cat ~/.ssh/id_ed25519.pub`, and paste the line into **SSH key of your computer** on the **Configuration** tab.
-   Press **Save** and restart the app.
-   [Step 9, with pictures](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md#step-9-let-your-computer-in-with-ssh).
 
 The app needs two things for GitHub. Each has one job, and you need both.
 
@@ -472,24 +467,6 @@ password. An update of the app leaves the switch as you set it.
 
 There is no way to keep AI Manager and close the system to it.
 
-## SSH: the machine's command line from your computer
-
-SSH gives your own computer a command line on the machine itself. It is the way in when Home Assistant's page does not
-open. Step 9 of the installation sets it up: the public key of your computer goes into **SSH key of your computer** on
-the app's **Configuration** tab, and AI Manager puts it on the system at its next start.
-[Step 9, with pictures](https://github.com/Vecchete/ha-ai-manager/blob/main/docs/step-by-step.md#step-9-let-your-computer-in-with-ssh)
-also shows how to do it by hand.
-
-- You log in as root on port 22222: `ssh root@homeassistant.local -p 22222`. What you type there can erase the
-  machine.
-- It takes keys only, never a password.
-- It is for your home network. Don't forward the port in your router.
-- It survives updates of the system and of the app.
-- Several computers: paste their lines one after another into the field.
-- It is not how the agents work. They reach the system through the switch **Protection mode**, without SSH.
-- To take it away, clear **SSH key of your computer**, press **Save** and then **Restart**. A key that you put on the
-  system another way stays, and SSH stays on while one is left.
-
 ## Stopping and removing
 
 **To stop it**, open **Settings > Apps > AI Manager** and press **Stop**. No agent runs, and automations that ask one
@@ -500,9 +477,7 @@ get no answer.
 1. Switch **Automations** off in AI Manager. This takes away the action and blueprints it added.
 2. If you want to keep your passwords readable, export the key, as under **my-house**. **The key is deleted with the
    app.**
-3. The computers you let in with SSH stay let in after the app is gone. To close that, clear **SSH key of your
-   computer**, press **Save** and then **Restart**.
-4. Press **Uninstall**. Home Assistant deletes the app's data: accounts, keys, settings and files.
+3. Press **Uninstall**. Home Assistant deletes the app's data: accounts, keys, settings and files.
 
 What stays, for you to remove if you want:
 
