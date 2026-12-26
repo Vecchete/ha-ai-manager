@@ -3,7 +3,7 @@
 ## 0.17.1
 
 - In the tab **Terminal**, the bar at the bottom shows the title of the agent that is running, such as what it works
-  on.
+  on. A phone shows a bell there when the agent waits for you.
 
 ## 0.17.0
 

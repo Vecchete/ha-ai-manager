@@ -293,7 +293,7 @@ def test_the_bar_of_the_terminal_shows_the_title_of_a_running_agent_only(tmp_pat
     def run(*words):
         return subprocess.run([*tmux, *words], env=env, capture_output=True, text=True, check=True).stdout.rstrip("\n")
 
-    def bar(program, title):
+    def bar(program, title, columns=80):
         # The title comes as a program sets it, with its escape sequence: tmux's own select-pane -T expands formats.
         given = tmp_path / "title"
         given.write_text(title, encoding="utf-8")
@@ -306,7 +306,8 @@ def test_the_bar_of_the_terminal_shows_the_title_of_a_running_agent_only(tmp_pat
             assert time.monotonic() < deadline, (program, run("display-message", "-p", "-t", pane, said))
             time.sleep(0.05)
         template = run("show-options", "-gv", "status-right").replace("%H:%M %d-%b", "CLOCK")
-        return run("display-message", "-p", "-t", pane, template)
+        # No browser is open on this session, so its width is written in.
+        return run("display-message", "-p", "-t", pane, template.replace("#{client_width}", str(columns)))
 
     try:
         for program in ("claude", "codex", "agy", "2.1.358"):
@@ -318,7 +319,11 @@ def test_the_bar_of_the_terminal_shows_the_title_of_a_running_agent_only(tmp_pat
         assert bar("claude", "a #[fg=red]b #{host}") == "a ##[fg=red]b ##{host}  CLOCK"
         bar("claude", f"#(touch {ran})")
         assert not ran.exists()
-        assert len(bar("claude", "x" * 200)) == len("x" * 40 + "…  CLOCK")
+        # tmux keeps the first 40 columns of the right side: the clock of 12 has to fit behind the title.
+        assert bar("claude", "x" * 200) == bar("claude", "x" * 200, 200) == "x" * 24 + "…  CLOCK"
+        # A phone: the bell alone, and nothing of a title without one.
+        assert bar("agy", "🔔 homeassistant", 46) == "🔔  CLOCK"
+        assert bar("claude", "✳ Move the lights", 46) == "CLOCK"
     finally:
         subprocess.run([*tmux, "kill-server"], env=env, capture_output=True, check=False)
 
