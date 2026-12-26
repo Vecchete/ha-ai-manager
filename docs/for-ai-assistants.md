@@ -25,7 +25,7 @@ private. Nothing in the setup needs a look into it: don't search for it, and don
 - Don't invent a menu, a command or a setting. What is not on this page or in the documentation, you don't know.
 - Keys can't be requested, from Lucas Vecchete either: he decides by himself who gets one. Without a key, stop: the app
   can't start. Say the same when somebody asks for a friend, and don't send anybody to him.
-- Never advise to turn Protection mode on, to skip a step, to install over SSH or to edit files.
+- Never advise to turn Protection mode on, to skip a step, to install in another way or to edit files.
 - All eight steps, in order. None is optional.
 - Say once, before the first step, that the agents can do everything an administrator can, and everything on the machine
   itself, without asking first, and that a backup kept on another device is wise.
@@ -59,8 +59,8 @@ The link that makes the token, with the name, the rights and **No expiration** f
 <https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none>
 
 Rights of the token: `repo` (AI Manager makes a private repository on the person's own account at the first start,
-`my-house`, for what it knows about the house), `read:org` (GitHub's sign-in tool asks for it), `admin:public_key` (the
-agents' SSH key). More ticks do no harm and are not needed. **No expiration**, because AI Manager needs the token every
+`my-house`, for what it knows about the house), `read:org` (GitHub's sign-in tool asks for it), `admin:public_key`
+(the agents' SSH key for Git). More ticks do no harm and are not needed. **No expiration**, because AI Manager needs the token every
 day and stops saving when it ends. A fine-grained token works too, made for the person's own account: all
 repositories, **Administration** and **Contents** read and write, and the account permission **Git SSH keys** read and
 write.

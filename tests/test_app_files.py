@@ -60,7 +60,7 @@ def test_the_system_is_closed_until_a_person_opens_it():
     section = docs.split("## Root access: the system's shell\n")[1].split("\n## ")[0]
     # The way in, that there is no way back with the app running, and the screens' own words
     for words in ("turning **Protection mode** off", "no way to keep AI Manager and close the system to it",
-                  "\"Protection mode disabled!\"", "skills/home-assistant-os/scripts/host_shell.py status"):
+                  "\"Protection mode disabled!\""):
         assert words in " ".join(section.split()), words
 
 

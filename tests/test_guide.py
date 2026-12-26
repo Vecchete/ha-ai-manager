@@ -33,9 +33,7 @@ def test_the_eight_steps_stand_in_order_with_what_they_ask_for(name, mark):
         for number, (body, wanted) in enumerate(zip(bodies, STEPS), 1):
             said = " ".join(body.split("\n## ")[0].split())
             for words in wanted:
-                # A beginner has never heard of it.
-                if words != "needs no SSH":
-                    assert words.lower() in said.lower(), (number, words)
+                assert words.lower() in said.lower(), (number, words)
             assert "**Done when**: " in body, number
 
 

@@ -72,7 +72,7 @@ def test_the_token_is_asked_for_with_the_same_rights_everywhere():
 #: the others, so the pages ask for all.
 STEPS = [("https://github.com/Vecchete/ha-ai-manager",), ("Install **AI Manager**",),
          ("**AI Manager key**", "GitHub token", "**Configuration** tab", "**Save**"),
-         ("**Info** tab", "**Protection mode** off", "operating system", "needs no SSH"),
+         ("**Info** tab", "**Protection mode** off", "operating system"),
          ("**Auto update** and **Show in sidebar** on",), ("Press **Start**", "**Open Web UI**"),
          ("**Google Gemini**", "add your AI account"),
          ("Open **Automations**", "press **Switch on**", "**Look and act**", "press **Save**")]
@@ -125,7 +125,7 @@ def test_the_refusal_is_said_in_step_4_and_under_problems():
 @pytest.mark.parametrize("name", ["README.md", "ai_manager/README.md", "ai_manager/DOCS.md"])
 def test_nothing_says_the_system_can_be_closed_again_or_that_two_ports_are_open(name):
     said = " ".join(PAGES[name].split())
-    assert not re.search(r"(?i)protection mode\*\* on|turn protection mode on|to take it back|with an ssh key|port 22222|"
+    assert not re.search(r"(?i)protection mode\*\* on|turn protection mode on|to take it back|"
                          r"two (network )?ports|stays closed|ports are closed|system's shell is closed", said)
 
 
@@ -159,11 +159,27 @@ def test_the_first_hour_does_not_check_what_the_app_cannot_start_without():
     assert not re.search(r"(?i)step 4|system's shell|root access", section("The first hour"))
 
 
-def test_a_key_that_an_older_version_left_on_the_system_can_be_taken_off():
-    said = " ".join(section("Stopping and removing").split())
-    for words in ("SSH key on the operating system", "older version",
-                  "https://contributors.home-assistant.io/os/operating-system/debugging/#turn-it-off-again"):
+def test_the_documentation_shows_what_root_on_the_machine_is_good_for():
+    said = " ".join(section("Root access: the system's shell").split())
+    assert len(re.findall(r'- "[^"]+\?"', said)) == 5
+    for words in ("how long the change lasts and how it goes back", "after your yes", "no lock", "two ways",
+                  "system's own bus", "Docker, which needs Protection mode off", "`ai-manager app shell`",
+                  "**Terminal**", "`exit` leaves", "erase the machine", "`ai-manager app shell 'cat /etc/os-release'`"):
         assert words in said, words
+    assert "system's own bus" in " ".join(section("What the app can reach").split())
+
+
+PUBLIC = [ROOT / "README.md", APP / "README.md", APP / "DOCS.md", APP / "CHANGELOG.md", APP / "config.yaml",
+          *sorted((ROOT / "docs").glob("*.md")), *sorted((APP / "translations").glob("*.yaml"))]
+
+
+@pytest.mark.parametrize("path", PUBLIC, ids=lambda path: str(path.relative_to(ROOT)))
+def test_ssh_is_only_spoken_of_for_git(path):
+    """The agents' key for Git and the download of AI Manager's program. The machine under Home Assistant needs none."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        assert not re.search(r"22222|authorized_keys", line), line
+        if re.search(r"(?i)ssh", line):
+            assert re.search(r"(?i)git", line), line
 
 
 ABOUT_KEY = "https://github.com/Vecchete/ha-ai-manager/blob/main/ai_manager/DOCS.md#the-ai-manager-key"
@@ -336,7 +352,7 @@ def test_the_chat_has_one_name_beside_the_tab_too():
 
 def test_it_is_said_that_a_new_install_checks_the_token_and_fills_in_git():
     token = " ".join(section("The GitHub token").split())
-    for words in ("you have nothing to fill in there", "the name and email of your account, and their SSH key is added",
+    for words in ("you have nothing to fill in there", "the name and email of your account, and their SSH key for Git is added",
                   "**A new install checks the token first.**", "An install that already runs is never stopped for it."):
         assert words in token, words
     assert "fills both in at its first start, from your GitHub token" in " ".join(section("Agents and accounts").split())

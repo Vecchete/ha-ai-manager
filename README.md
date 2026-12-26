@@ -80,7 +80,7 @@ Do all eight steps, in this order. None is optional.
    expiration**. A new install does not start when a right it needs is missing, and says which. The token also sets up
    Git for your agents, so there is nothing else to fill in.
 4. On the **Info** tab, turn **Protection mode** off. AI Manager does not start while it is on. This gives the agents
-   the operating system under Home Assistant. It needs no SSH. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
+   the operating system under Home Assistant. [What it means](ai_manager/DOCS.md#root-access-the-systems-shell).
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
 6. Press **Start**, then **Open Web UI**. It opens with **Setting up AI Manager**. The first start takes about ten
    minutes, and the page goes on by itself when it is over.
@@ -111,7 +111,7 @@ python3 -m pytest                        # needs PyYAML and git, and fetches not
 docker build -t ai-manager ai_manager    # needs no key: the image holds no copy of the service
 ```
 
-To try an image as a new install, you need a key, and OpenSSH 10 or newer on your machine. Name the service's commit
+To try an image as a new install, you need a key, and OpenSSH 10 or newer for Git. Name the service's commit
 in the image, then start it:
 
 ```sh

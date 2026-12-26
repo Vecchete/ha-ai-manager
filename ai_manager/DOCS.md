@@ -98,8 +98,8 @@ them.
 3. Paste your **AI Manager key** and a **GitHub token** into the **Configuration** tab and press **Save**. AI Manager
    starts only with both. The next two sections say more about each.
 4. On the **Info** tab, under **Controls**, turn **Protection mode** off. AI Manager does not start while it is on.
-   This gives the agents the operating system under Home Assistant. It needs no SSH. Home Assistant now says
-   "Protection mode disabled!" on this page, and that is how it has to be. **Root access** says what it means.
+   This gives the agents the operating system under Home Assistant. Home Assistant now says "Protection mode
+   disabled!" on this page, and that is how it has to be. **Root access** says what it means.
 5. In the same place, turn **Auto update** and **Show in sidebar** on.
 6. Press **Start**, then **Open Web UI**. It opens with **Setting up AI Manager**. The first start takes about ten
    minutes, and the page goes on by itself when it is over.
@@ -146,7 +146,7 @@ AI Manager does not start without it. With the token it makes one **private repo
 free GitHub account. It is the main place for your house. See **my-house** below.
 
 The token also sets up Git for your agents, so you have nothing to fill in there: they save their changes under the
-name and email of your account, and their SSH key is added to it.
+name and email of your account, and their SSH key for Git is added to it.
 
 Make the token in four steps:
 
@@ -417,7 +417,8 @@ The app has wide rights inside Home Assistant, and so have its agents:
 - `/share`, `/media`, `/backup` and the local apps folder at `/local_apps`, read and write.
 - `/ssl`, read only.
 - Home Assistant's API, and the Supervisor's API with the manager role: it can install, start, stop and update apps.
-- The operating system underneath, as root, since step 4 of the installation: see the next section.
+- The system's own bus, and Docker since step 4 of the installation. Through them the agents are root in the operating
+  system underneath: see the next section.
 
 The app carries tools for network and media work: `tcpdump`, `tshark`, `nmap`, `masscan`, `arp-scan`, `mtr`,
 `iperf3`, `dig`, `snmpwalk`, `mosquitto_pub`, `ffmpeg`, ImageMagick, `sqlite3`, `shellcheck` and more. Some need
@@ -435,35 +436,38 @@ You can add programs of your own, in the terminal or by asking an agent. They st
 
 ## Root access: the system's shell
 
-The agents are root in the app's own container, with `sudo`, and in the operating system under it. Step 4 of the
-installation gives them the system, by turning **Protection mode** off. It needs no SSH and no key. They use it for
-what Home Assistant cannot do for them: seeing and clearing what Docker keeps, restarting a service of the system,
-adding a kernel module or a udev rule, or reading temperatures.
+The agents are root in the app's own container, with `sudo`, and in Home Assistant OS, the system under it. Step 4 of
+the installation gives them the system, by turning **Protection mode** off. That helps with what Home Assistant cannot
+do by itself. Ask an agent, for example:
+
+- "My Zigbee stick drops out every few days. Can you stop that?"
+- "Is the drive of this machine still healthy?"
+- "Which devices are on my network right now?"
+- "What makes Home Assistant slow in the evening?"
+- "The machine hangs until I pull the plug. Can it restart by itself?"
+
+Before a change to the system, the agent says what it will change, how long the change lasts and how it goes back.
+It makes the change after your yes. Its instructions say so. It is no lock.
 
 AI Manager **does not start while Protection mode is on**: it stops, and says so in its log and in a notification.
-
-To check it, ask an agent whether it can reach the system's shell, or run this in the terminal:
-
-```sh
-python3 ~/.claude/skills/home-assistant-os/scripts/host_shell.py status
-```
-
-The answer has to be "open".
 
 What it means:
 
 - **It is root on the machine that runs your house.** An agent can then read every file on it, stop Home Assistant or
-  erase the disk. Their instructions tell the agents to ask you before they change something there. That is an
-  instruction, not a lock. Keep a backup somewhere else.
+  erase the disk. Keep a backup somewhere else.
 - **Whoever can talk to your agents has it too.** That includes anyone on your network, through the open ports. See
   **The ports**.
 - **Only a person can turn the switch.** Home Assistant refuses an app that tries to turn its own.
 - **Home Assistant warns about it.** While the switch is off, the app's page says "Protection mode disabled!". The
   app's security rating is 1, the lowest, even while the switch is on, because the app is able to ask for this.
 
-How it works: with Protection mode off, Home Assistant gives the app access to Docker. For each command, AI Manager
-starts a small container that steps into the system, runs the command and is gone again. It makes no key and no
-password. An update of the app leaves the switch as you set it.
+How it works: AI Manager has two ways to the system. The first is the system's own bus: a command runs as a service
+of the system, and a long job can go on by itself. The second is Docker, which needs Protection mode off. AI Manager
+takes it when the bus does not answer. An update of the app leaves the switch as you set it.
+
+To type there yourself, run `ai-manager app shell` in the tab **Terminal**. `exit` leaves. What you type there can
+erase the machine. To check the way, run `ai-manager app shell 'cat /etc/os-release'`: the answer names Home Assistant
+OS.
 
 There is no way to keep AI Manager and close the system to it.
 
@@ -486,9 +490,6 @@ What stays, for you to remove if you want:
   **Settings > Developer settings**
 - what the agents changed in Home Assistant, such as automations and dashboards
 - the folder `www/ai-manager` in Home Assistant's configuration, with one small file for the app's screen
-- the agents' SSH key on the operating system, if you put it there for an older version.
-  [Home Assistant's page](https://contributors.home-assistant.io/os/operating-system/debugging/#turn-it-off-again) says
-  how to take it off
 - Home Assistant backups that include the app
 - the sign-ins and connected apps in your accounts at the makers
 
