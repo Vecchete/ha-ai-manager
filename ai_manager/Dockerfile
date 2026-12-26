@@ -61,6 +61,13 @@ RUN sources=/etc/apt/sources.list.d/debian.sources excludes=/etc/dpkg/dpkg.cfg.d
     && sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' "$sources" \
     && rm "$excludes"
 
+# The bus in the container is the machine's. Two things would use it by themselves: `sudo -i` and `su` open a login
+# session and put what they start into it, and apt holds back a restart while it installs. Both stay in here.
+RUN pam-auth-update --disable systemd \
+    && sed -i '/pam_systemd/d' /etc/pam.d/runuser-l \
+    && ! grep -rq pam_systemd /etc/pam.d \
+    && printf 'DPkg::Inhibit-Shutdown "false";\n' > /etc/apt/apt.conf.d/90-machine-bus
+
 # Packet capture for the agent user, which is not root. Only the raw socket: a program that asks for a
 # capability the container lacks, such as net_admin, does not start at all.
 RUN setcap cap_net_raw+eip /usr/bin/dumpcap \

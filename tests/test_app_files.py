@@ -73,6 +73,17 @@ def test_the_app_has_both_ways_to_the_machine():
     assert " systemd " in base
 
 
+def test_nothing_in_the_image_uses_the_machines_bus_by_itself():
+    """pam_systemd asks the bus for a login session, and apt holds back a shutdown while it installs. The bus here is the
+    machine's. The build stops when a file still names the module, and no package comes after this step."""
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    after = dockerfile.split("RUN pam-auth-update --disable systemd")[1]
+    step = after.split("\n\n")[0]
+    assert "&& ! grep -rq pam_systemd /etc/pam.d" in step
+    assert 'DPkg::Inhibit-Shutdown "false";' in step and "/etc/apt/apt.conf.d/" in step
+    assert "apt-get install" not in after
+
+
 def test_the_documentation_names_the_folders_as_they_are_mounted():
     """Where the Supervisor mounts each kind of folder (its reference of config.yaml, 2026.12)."""
     mounted = {"homeassistant_config": "/homeassistant", "app_config": "/config", "all_app_configs": "/app_configs",
