@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+
+- A dot on the tab **Terminal** says that an agent there waits for you: it is done, it asks something or it stopped
+  with an error. It comes while you are in Chat or Admin, and goes when you open the Terminal.
+
 ## 0.17.1
 
 - In the tab **Terminal**, the bar at the bottom shows the title of the agent that is running, such as what it works
