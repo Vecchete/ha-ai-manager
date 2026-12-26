@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1
+
+- In the tab **Terminal**, the bar at the bottom shows the title of the agent that is running, such as what it works
+  on.
+
 ## 0.17.0
 
 - AI Manager reaches the system under Home Assistant in a second way, over the system's own bus. It is faster, and it
