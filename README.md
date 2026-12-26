@@ -111,8 +111,8 @@ python3 -m pytest                        # needs PyYAML and git, and fetches not
 docker build -t ai-manager ai_manager    # needs no key: the image holds no copy of the service
 ```
 
-To try an image as a new install, you need a key, and OpenSSH 10 or newer for Git. Name the service's commit
-in the image, then start it:
+To try an image as a new install, you need a key, and OpenSSH 10 or newer on your machine, which Git reads the service
+with. Name the service's commit in the image, then start it:
 
 ```sh
 read -rs SERVICE_KEY && export SERVICE_KEY    # paste the AI Manager key

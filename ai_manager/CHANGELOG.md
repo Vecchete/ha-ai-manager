@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0
+
+- AI Manager reaches the system under Home Assistant in a second way, over the system's own bus. It is faster, and it
+  works while Docker hangs. A job an agent starts there can go on by itself.
+- In the tab **Terminal**, `ai-manager app shell` opens the system's command line as root.
+- The installation has eight steps.
+- The agents know what they can do for you on the system, and offer it.
+
 ## 0.16.0
 
 - With AI Manager's own update at the same time:
