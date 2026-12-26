@@ -324,6 +324,64 @@ def test_the_bar_of_the_terminal_shows_the_title_of_a_running_agent_only(tmp_pat
         # A phone: the bell alone, and nothing of a title without one.
         assert bar("agy", "🔔 homeassistant", 46) == "🔔  CLOCK"
         assert bar("claude", "✳ Move the lights", 46) == "CLOCK"
+        # Codex asks with a sign that changes every second, and the bell stands still.
+        for asks in ("[ ! ] Action Required | heating", "[ . ] Action Required | heating"):
+            assert bar("codex", asks, 46) == "🔔  CLOCK", asks
+        assert bar("codex", "heating [ ! ]", 46) == "CLOCK"
+    finally:
+        subprocess.run([*tmux, "kill-server"], env=env, capture_output=True, check=False)
+
+
+@pytest.mark.skipif(not shutil.which("tmux"), reason="needs tmux")
+def test_a_pane_of_the_terminal_remembers_when_its_agent_stopped(tmp_path):
+    """The admin page reads it for the dot on the tab Terminal: a turning braille sign at the start of the title says
+    that the agent works."""
+    tmux = ["tmux", "-S", str(tmp_path / "s"), "-f", str(APP / "rootfs" / "etc" / "tmux.conf")]
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LANG": "C.UTF-8", "TERM": "xterm-256color"}
+    given, done = tmp_path / "given", []
+    os.mkfifo(given)
+
+    def run(*words):
+        return subprocess.run([*tmux, *words], env=env, capture_output=True, text=True, errors="replace",
+                              check=True).stdout.rstrip("\n")
+
+    def say(title):
+        """One program writes all titles, as an agent does, then a mark that says the title has arrived."""
+        done.append(f"mark-{len(done)}")
+        words = title if isinstance(title, bytes) else title.encode()
+        with open(given, "wb") as pipe:
+            pipe.write(b"\033]2;" + words + b"\007" + done[-1].encode() + b"\n")
+        deadline = time.monotonic() + 10
+        while done[-1] not in run("capture-pane", "-p"):
+            assert time.monotonic() < deadline, title
+            time.sleep(0.05)
+        return run("display-message", "-p", "#{@stopped}")
+
+    try:
+        run("new-session", "-d", "-x", "80", "-y", "40", f"bash -c 'while :; do cat {given}; done'")
+        assert say("heating") == "", "it has not worked yet"
+        assert say("⠋ heating") == "" and say("⠙ heating") == ""
+        before = int(time.time())
+        stopped = say("heating")
+        assert before <= int(stopped) <= int(time.time())
+        time.sleep(1.1)
+        assert say("Warm the bedrooms | heating") == stopped, "a new name at rest does not move it"
+        assert say("⠹ Warm the bedrooms") == ""
+        asked = say("[ ! ] Action Required | heating")
+        assert asked
+        time.sleep(1.1)
+        assert say("[ . ] Action Required | heating") == asked, "it blinks"
+        assert say("⠋ heating") == ""
+        assert say("🔔 heating")
+        # Nothing of a title is a format or a command for tmux, and no byte of one does harm.
+        ran = tmp_path / "ran"
+        hostile = f"#(touch {ran}) #{{pane_id}} , }} % #[fg=red]"
+        assert say("⠋ " + hostile) == ""
+        assert say(hostile).isdigit()
+        say(b"\xff\xfe\x80")
+        say(b"\xe2\xa0")
+        assert say("⠋ heating") == "" and say("heating").isdigit()
+        assert not ran.exists()
     finally:
         subprocess.run([*tmux, "kill-server"], env=env, capture_output=True, check=False)
 

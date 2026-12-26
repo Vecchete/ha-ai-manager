@@ -203,7 +203,8 @@ The app's screen has three tabs:
 - **Terminal**: a command line, where the agents run too. Closing the page does not end a running session. It keeps
   50000 lines, takes the mouse, and sends and receives files with `sz` and `rz`. While Claude Code, Codex or
   Antigravity runs there, the bar at the bottom shows the title it gives itself, before the clock. A phone has room for
-  the bell alone, which says that the agent waits for you.
+  a bell alone, when Codex or Antigravity asks you something. While you are in another tab, a dot on **Terminal** says
+  that an agent there waits for you: it is done, it asks something or it stopped with an error.
 
 ## my-house
 

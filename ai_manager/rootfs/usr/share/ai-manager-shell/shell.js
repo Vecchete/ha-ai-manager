@@ -24,6 +24,16 @@ const tabs = [...document.querySelectorAll('[role="tab"]')];
 // Whether this load may still open Admin for a new install's welcome.
 let undecided = true;
 
+// The dot on the tab Terminal: an agent there waits for a person. The admin page knows it, and keeps when somebody last
+// saw the Terminal, so that every browser knows the same. "open" tells it that the person sees the Terminal now: its tab
+// chosen and the page in sight.
+const terminal = document.getElementById("tab-terminal");
+let open = false;
+// Counts what changed what the person sees: an answer to a question from before says nothing about now.
+let turn = 0;
+// The last "open" of a Terminal that was left. No question may overtake it.
+let leaving = null;
+
 function load(tab) {
   const view = views[tab.id];
   const frame = document.getElementById(view.frame);
@@ -45,6 +55,37 @@ function show(tab, focus) {
   }
   load(tab);
   if (focus) tab.focus();
+  look();
+}
+
+function inSight() {
+  return document.visibilityState !== "hidden";
+}
+
+function mark(waits) {
+  terminal.querySelector(".dot").hidden = !waits;
+  const heard = document.getElementById("heard");
+  const text = waits ? "An agent in the Terminal waits for you." : "";
+  if (heard.textContent !== text) heard.textContent = text; // a screen reader hears it once
+}
+
+async function ask() {
+  await leaving;
+  if (!inSight()) return;
+  const at = turn;
+  const said = await busy(open ? "?terminal=open" : "?terminal=closed");
+  if (said && at === turn) mark(said.terminal === true);
+}
+
+// What the person sees may have changed. gone: the page is being closed.
+function look(gone) {
+  const before = open;
+  open = !gone && inSight() && terminal.getAttribute("aria-selected") === "true";
+  turn += 1;
+  if (open) mark(false);
+  // What was on the screen up to now is seen. The question gets through though the page goes away.
+  else if (before) leaving = busy("?terminal=open", true);
+  if (!gone) ask();
 }
 
 // A person's choice, and only that, is remembered. Each one is a step of the history, so that a phone's Back shows the
@@ -95,10 +136,11 @@ function say(tab, state, first) {
   dot.setAttribute("aria-label", state === "stuck" ? "does not start" : "starting");
 }
 
-// What the admin page says about itself, or null when it does not answer.
-async function busy() {
+// What the admin page says about itself, or null when it does not answer. keepalive: a question that a page being
+// closed still sends.
+async function busy(about = "", keepalive = false) {
   try {
-    const res = await fetch("busy", { cache: "no-store" });
+    const res = await fetch("busy" + about, { cache: "no-store", keepalive });
     return res.ok ? await res.json() : null;
   } catch { return null; }
 }
@@ -163,3 +205,10 @@ tabs.filter((tab) => views[tab.id].health).forEach((tab) => {
   views[tab.id].missed = 0;
   check(tab);
 });
+
+document.addEventListener("visibilitychange", () => look());
+window.addEventListener("pagehide", () => look(true));
+window.addEventListener("pageshow", (e) => { if (e.persisted) look(); });
+(function again() {
+  setTimeout(() => { ask(); again(); }, 10000);
+})();

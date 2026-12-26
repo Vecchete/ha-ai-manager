@@ -29,6 +29,10 @@ body { background: var(--bar); color: var(--ink); display: flex; flex-direction:
 /* A border of a box without size, not a background: a contrast theme paints every background the same. */
 .dot { display: inline-block; width: 0; height: 0; border: 4px solid var(--warn); border-radius: 50%; margin-left: 6px; }
 .dot.bad { border-color: var(--bad); }
+.dot.waits { border-color: var(--blue); }
+/* For a screen reader alone: it skips what display or visibility hides. */
+.heard { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; }
 main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 section { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 iframe { display: block; width: 100%; flex: 1 1 auto; min-height: 0; border: 0; }

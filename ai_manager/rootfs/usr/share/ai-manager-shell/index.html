@@ -83,9 +83,10 @@
   <nav class="tabs" role="tablist" aria-label="AI Manager">
     <button type="button" role="tab" id="tab-chat" aria-controls="view-chat" aria-selected="true">Chat<span class="dot" role="img" aria-label="starting" hidden></span></button>
     <button type="button" role="tab" id="tab-admin" aria-controls="view-admin" aria-selected="false" tabindex="-1">Admin<span class="dot" role="img" aria-label="starting" hidden></span></button>
-    <button type="button" role="tab" id="tab-terminal" aria-controls="view-terminal" aria-selected="false" tabindex="-1">Terminal</button>
+    <button type="button" role="tab" id="tab-terminal" aria-controls="view-terminal" aria-selected="false" tabindex="-1">Terminal<span class="dot waits" role="img" aria-label="waits for you" hidden></span></button>
   </nav>
 </header>
+<p class="heard" id="heard" role="status"></p>
 <main>
   <section id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
     <p class="notice" role="status"></p>
