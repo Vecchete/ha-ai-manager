@@ -54,7 +54,7 @@ def test_the_system_is_closed_until_a_person_opens_it():
     """docker_api makes Home Assistant show the Protection mode switch, and gives nothing while that is on."""
     assert CONFIG["docker_api"] is True
     # Rights that Protection mode does not hold back, or that the shell does not need. host_pid would stop S6.
-    for right in ("privileged", "kernel_modules", "host_dbus", "host_uts", "full_access", "host_pid"):
+    for right in ("privileged", "kernel_modules", "host_uts", "full_access", "host_pid"):
         assert right not in CONFIG, right
     docs = (APP / "DOCS.md").read_text(encoding="utf-8")
     section = docs.split("## Root access: the system's shell\n")[1].split("\n## ")[0]
@@ -62,6 +62,15 @@ def test_the_system_is_closed_until_a_person_opens_it():
     for words in ("turning **Protection mode** off", "no way to keep AI Manager and close the system to it",
                   "\"Protection mode disabled!\"", "skills/home-assistant-os/scripts/host_shell.py status"):
         assert words in " ".join(section.split()), words
+
+
+def test_the_app_has_both_ways_to_the_machine():
+    """The system's bus and Docker's socket, so that one works when Docker itself hangs. systemd-run and busctl speak to
+    the bus and come with systemd, which the image asks for by name."""
+    assert CONFIG["host_dbus"] is True and CONFIG["docker_api"] is True
+    dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
+    base = dockerfile.split("# The base, the shell and the services\n")[1].split("\n\n")[0]
+    assert " systemd " in base
 
 
 def test_the_documentation_names_the_folders_as_they_are_mounted():

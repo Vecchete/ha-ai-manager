@@ -8,10 +8,11 @@ ARG GH_VERSION=2.107.0
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The base, the shell and the services
+# systemd is here for systemd-run and busctl alone, which reach the machine over its bus. Nothing else of it runs.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl wget gnupg2 git jq bash bash-completion build-essential pkg-config \
-        sudo procps psmisc file less nano vim tmux screen unzip zip xz-utils bzip2 locales tzdata \
+        sudo systemd procps psmisc file less nano vim tmux screen unzip zip xz-utils bzip2 locales tzdata \
         ugrep fd-find bat tree ncdu htop man-db lrzsz \
         nginx openssl python3 python3-yaml python3-venv python3-cryptography \
     && ln -s /usr/bin/batcat /usr/local/bin/bat \

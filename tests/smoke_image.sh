@@ -89,7 +89,7 @@ named=$(docker run --rm --entrypoint cat "$image" /usr/lib/ai-manager/service.co
 copies=$(docker run --rm --entrypoint find "$image" / -xdev \
     \( -name '*.bundle' -o -name .git -o -name container-contract -o -name mcp-servers \))
 [ -z "$copies" ] || fail "the image carries a copy of the service: $copies"
-docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; chromium --version; nginx -v; tshark --version >/dev/null'
+docker run --rm --entrypoint sh "$image" -ec 'ttyd --version; gh --version; systemd-run --version; busctl --version; chromium --version; nginx -v; tshark --version >/dev/null'
 
 step "the door to the Supervisor"
 "$(dirname "$0")/smoke_door.sh" "$image"

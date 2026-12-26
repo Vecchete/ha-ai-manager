@@ -28,10 +28,13 @@ hassio_role: manager
 # (github.com/home-assistant/supervisor/issues/7394, "Default flips").
 supervisor_api_tcp: true
 auth_api: true
-# Docker's socket, the way to the system's own shell. The Supervisor hands it over only while a person has turned
-# Protection mode off on the app's page. It is on by default, and an app cannot turn its own. The app does not start
-# without the socket (aim_boot.py). This key is what makes Home Assistant show the switch, and it sets the security
-# rating to 1. DOCS.md, "Root access", explains it.
+# The system's own bus and Docker's socket are the two ways to the system's shell, so that one of them works when
+# Docker itself hangs. The bus is the first way. The Supervisor mounts it whether Protection mode is on or off.
+host_dbus: true
+# Docker's socket, the second way. The Supervisor hands it over only while a person has turned Protection mode off on
+# the app's page. It is on by default, and an app cannot turn its own. The app does not start without the socket
+# (aim_boot.py). This key is what makes Home Assistant show the switch, and it sets the security rating to 1. DOCS.md,
+# "Root access", explains it.
 docker_api: true
 # What Home Assistant sends with hassio.app_stdin reaches the container's command, so that an automation can ask an
 # agent. Home Assistant lets only an administrator or an automation send it.
