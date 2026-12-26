@@ -44,7 +44,7 @@ The page with pictures for the person:
 | Machines | Home Assistant Green, Raspberry Pi 4 or 5, mini PC, virtual machine (its processor type set to "host") |
 | Without AVX | A PC processor without it, such as the Intel J4125 or N5105, can't run Claude Code |
 | Memory and disk | 4 GB works without the heaviest tools, 8 GB is recommended. 20 GB free disk |
-| Also needs | Internet, a free GitHub account, and one of these: a Claude plan from Pro on, a ChatGPT plan from Plus on (Free and Go do not work here), a Google account (works without a paid plan, with a weekly limit), or an API key of one of them |
+| Also needs | Internet, a free GitHub account (a separate one for each home), and one of these: a Claude plan from Pro on, a ChatGPT plan from Plus on (Free and Go do not work here), a Google account (works without a paid plan, with a weekly limit), or an API key of one of them |
 | Which agent for which account | Claude: Claude Code. ChatGPT: Codex. Google: Antigravity |
 | Option `ai_manager_key` | **AI Manager key**. One line, starts with `aim_`, 47 characters, sent to the person |
 | Option `github_token` | **GitHub token**. Required. A token of the person's own GitHub account |
@@ -64,6 +64,11 @@ Rights of the token: `repo` (AI Manager makes a private repository on the person
 day and stops saving when it ends. A fine-grained token works too, made for the person's own account: all
 repositories, **Administration** and **Contents** read and write, and the account permission **Git SSH keys** read and
 write.
+
+The person makes no repository. At its first start AI Manager looks for `my-house` on their account, uses the one that is
+there or makes it, private, and tries again every hour when GitHub does not answer. When something else of theirs has
+that name, AI Manager calls its own `my-house-ai-manager`. A second home needs another GitHub account, or both homes
+write into one record. GitHub allows each person one free account and one more for a machine.
 
 ## The eight steps
 
@@ -168,6 +173,8 @@ Also possible:
 - The field **GitHub token** is empty: Home Assistant itself refuses to start the app and asks for it.
 - Home Assistant names a port: another app uses it. **Settings > System > Repairs**, **Clear port configuration**, or
   another number under **Network** on the **Configuration** tab.
+- A notification about `my-house`, for example that it is public on GitHub or not saved there: it says what to do. This
+  does not stop the start.
 - A running app that says it can't update itself is not a start problem. Its AI Manager key is missing or does not work.
   Paste a working key, **Save**, **Restart**.
 

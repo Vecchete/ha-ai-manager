@@ -34,7 +34,9 @@ right of the text and paste it into the chat.
   **Memory**. The second number is what your machine has.
 - **20 GB of free disk space**. Look under **Settings > System > Storage**.
 - Internet, all the time.
-- A free **GitHub account**. GitHub is a website that keeps files. Make one at <https://github.com/signup>.
+- A free **GitHub account**. GitHub is a website that keeps files. Make one at <https://github.com/signup>. If you set up
+  AI Manager in a second home too, use another GitHub account there. GitHub allows each person one free account and one
+  more for a machine.
 - **An account for the AI**: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
   account. The Google account works without a paid plan, with a limit for each week. An API key of one of them works too.
   That is a password for programs, and every use of it is billed. AI Manager itself costs nothing.
@@ -112,7 +114,8 @@ Leave this page open and don't press **Save** yet. The token has to be there too
 ### Make the GitHub token
 
 A token is a password for a program. With it, AI Manager makes a private place on your GitHub account, called
-`my-house`, for what it knows about your house.
+`my-house`, for what it knows about your house. You don't make that place yourself: AI Manager looks for it at its first
+start and makes it when there is none.
 
 1. Sign in at <https://github.com>, in another tab of your browser.
 2. Open this link there: [**Make your GitHub token**](https://github.com/settings/tokens/new?description=AI%20Manager&scopes=repo,read:org,admin:public_key&default_expires_at=none).

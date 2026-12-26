@@ -32,7 +32,7 @@ You can ask in your own language. The house instructions are written in English 
   included, and one with 8 GB about 3.5 GB. An agent at work takes about 500 MB more.
 - **Free disk**: 20 GB. A new install takes about 9 GB on a machine with 4 GB of memory, and 13 GB with every tool.
 - **Internet**, all the time.
-- A free **GitHub account**.
+- A free **GitHub account**, one for each home.
 - An account for the AI: a **Claude** plan (Pro or higher), a **ChatGPT** plan (Plus or higher), or a **Google**
   account, which works without a paid plan. An API key of one of them works too.
 
@@ -187,7 +187,8 @@ app can read it.
 1. **Let the first start end.** It downloads the agents and their tools. The page answers at once and shows what is
    going on. With a fast connection everything is there after about ten minutes.
 2. **Look at your house's record.** At the first start AI Manager makes `my-house` and reads your rooms and devices
-   into it. Open **Admin**, then **Resources**. If you do not see it there, press **Make it now**.
+   into it. Open **Admin**, then **Resources**. If you do not see it there, the page says why. AI Manager tries again
+   every hour, and **Make it now** does it at once.
 3. **Say hello.** Open **Chat**, start a new session with an agent and ask one of the five things above. The
    **Terminal** is the second way: there you run `claude`, `codex` or `agy`.
 
@@ -204,7 +205,15 @@ The app's screen has three tabs:
 
 ## my-house
 
-`my-house` is one private repository on your GitHub account. AI Manager makes it at the first start. It holds:
+`my-house` is one private repository on your GitHub account. You don't make it yourself. At the first start AI Manager
+looks for it with your GitHub token:
+
+- There is none: it makes one, private, and fills it.
+- You have one, from an earlier install or another machine: it uses that one.
+- Something else of yours has that name: it makes its own as `my-house-ai-manager` and leaves yours alone.
+- GitHub does not answer: it tries again every hour, until `my-house` is there.
+
+It holds:
 
 - what is true about your house: rooms, devices, habits, decisions
 - your house in numbers: the size of each room, windows and doors, the fuse box, where the water closes, appliances and
@@ -231,6 +240,11 @@ To look at your repository, open GitHub and choose **my-house** in your reposito
 
 A second machine, or a new install, with a token of the same account finds it again. To open the passwords there,
 bring the key file and run `ai-manager house key import` with the file.
+
+**Use a separate GitHub account for each home.** With the same account, AI Manager in a second home takes the first
+home's record for its own, and both homes write into it. GitHub allows each person one free account and
+[one more for a machine](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#3-account-requirements),
+which fits a second home.
 
 AI Manager saves `my-house` every hour. The **Resources** page shows when GitHub last got it and what is wrong, if
 anything. In the terminal that is `ai-manager house status`.
@@ -536,6 +550,9 @@ What stays, for you to remove if you want:
 - **A tool stays on Starting**: its install has not finished, or failed. Its **i** shows the message and the log.
 - **A tool waits for a key**: its key button says which one and where to get it.
 - **My house needs a look**: the **Resources** page says what is wrong.
+- **Your my-house is public on GitHub**: AI Manager does not use it until it is private. The notification says how to
+  change that.
+- **my-house is not saved on GitHub**: the token lacks a right. The notification says which one and where to give it.
 - **An agent can't find a tool**: start a new session. Agents read their tools when they start.
 - **A skill shows "Not pulled"**: it has changes of its own. Save and push them from the terminal.
 - **The admin port does not answer**: check that the port is set under **Network** and that you restarted the app.
