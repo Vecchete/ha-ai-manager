@@ -328,11 +328,16 @@ actions:
     response_variable: reply
   - action: notify.mobile_app_phone
     data:
-      message: "{{ reply.answer }}"
+      message: "{{ reply.answer or reply.error }}"
 ```
 
 The two blueprints are **When something goes wrong, ask why** and **Ask at a fixed time**.
 
+- **Flex** chooses the agent for you. A question that names no agent goes to the first one that has room in its limits.
+  When that one can't finish, the next one gets the same question. The order is yours: move the agents up and down under
+  **Flex** on the page **Automations**, and switch off one that Flex must never ask. There you also see who answers
+  next, and until when an agent has no room.
+- To ask one agent and no other, choose it in the action.
 - An automation only looks unless you tell that one to act. A run that only looks reads your house and searches the web.
   It changes nothing, and it opens no web address, so that a text from outside, such as the subject of a mail, cannot
   make it send something to a stranger.
@@ -344,7 +349,8 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
 - The page lists the last 1,000 runs in a table, 10 to a page: what was asked, when and by which automation, how it
   ended, how long it took, the tokens it used, and how much of your account's limits was used before and after. You can
   search it, sort it by a column, and export it as a file for Excel. The second number of the limits comes up to five
-  minutes after the run. A request that is refused again and again within an hour is one row that says how often.
+  minutes after the run. The **i** of a run names the agents that had no room or could not finish. A request that comes
+  to nothing again and again within an hour is one row that says how often.
 - Each run uses your plan or key.
 
 Don't use it for what a plain automation can do, for what must happen at once, or where a wrong answer could hurt
