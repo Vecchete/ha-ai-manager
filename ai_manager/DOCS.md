@@ -341,7 +341,10 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
 - To forbid acting for all of them, choose **Only look** on the page **Automations**.
 - Only an administrator, or an automation, can use it.
 - Two run at once and the rest wait. There is a limit of runs in an hour, and a time limit for each.
-- The page lists the last runs, with what was asked and how it ended.
+- The page lists the last 100 runs in a table: what was asked, when and by which automation, how it ended, how long it
+  took, the tokens it used, and how much of your account's limits was used before and after. You can search it, sort it
+  by a column, and export it as a file for Excel. The second number of the limits comes up to five minutes after the
+  run.
 - Each run uses your plan or key.
 
 Don't use it for what a plain automation can do, for what must happen at once, or where a wrong answer could hurt
