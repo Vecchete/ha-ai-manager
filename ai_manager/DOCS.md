@@ -337,8 +337,9 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
   question goes to the first of them that has room in its limits. When that one can't finish, the next one gets the same
   question.
 - Make as many profiles as you like under **Flex** on the page **Automations**: one for a small look every evening with a
-  light model, one that asks Codex first. In the action, choose one at **Flex profile**. Without one, the default profile
-  answers.
+  light model, one that asks Codex first. The button **+** makes one. From two on, the list **Profile** there chooses the
+  one you see and change.
+- In the action, choose one at **Flex profile**. Without one, the default profile answers.
 - The models in a profile are for automations. Your own sessions keep theirs. When a model has no room, the agent answers
   with its default.
 - Or leave it to an agent: "Every evening, look over the house and tell me what needs me, with a cheap model." It makes
