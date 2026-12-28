@@ -333,11 +333,16 @@ actions:
 
 The two blueprints are **When something goes wrong, ask why** and **Ask at a fixed time**.
 
-- **Flex** chooses the agent for you. A question that names no agent goes to the first one that has room in its limits.
-  When that one can't finish, the next one gets the same question. The order is yours: move the agents up and down under
-  **Flex** on the page **Automations**, and switch off one that Flex must never ask. There you also see who answers
-  next, and until when an agent has no room.
-- To ask one agent and no other, choose it in the action.
+- **Flex** chooses the agent for you. A Flex profile says which agents answer, in which order and with which model. A
+  question goes to the first of them that has room in its limits. When that one can't finish, the next one gets the same
+  question.
+- Make as many profiles as you like under **Flex** on the page **Automations**: one for a small look every evening with a
+  light model, one that asks Codex first. In the action, choose one at **Flex profile**. Without one, the default profile
+  answers.
+- The models in a profile are for automations. Your own sessions keep theirs. When a model has no room, the agent answers
+  with its default.
+- Or leave it to an agent: "Every evening, look over the house and tell me what needs me, with a cheap model." It makes
+  the automation and its profile.
 - An automation only looks unless you tell that one to act. A run that only looks reads your house and searches the web.
   It changes nothing, and it opens no web address, so that a text from outside, such as the subject of a mail, cannot
   make it send something to a stranger.
