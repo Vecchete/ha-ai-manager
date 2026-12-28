@@ -566,6 +566,8 @@ What stays, for you to remove if you want:
 - **Home Assistant says that AI Manager can't update itself**: the AI Manager key is missing or does not work.
   Everything keeps working and your AI tools still update, but AI Manager itself gets no fixes and nothing new. See
   **The AI Manager key**.
+- **The page Update says that AI Manager can't update itself**: it says why and what to do. When the disk is full, free
+  some space, old backups for example, and press **Update now**.
 - **The app does not start and Home Assistant names a port**: another app uses that port. Open **Settings > System >
   Repairs** and choose **Clear port configuration**, which starts AI Manager without it. Or give the port another
   number under **Network**, and press **Start**.

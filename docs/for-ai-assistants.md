@@ -175,8 +175,9 @@ Also possible:
   another number under **Network** on the **Configuration** tab.
 - A notification about `my-house`, for example that it is public on GitHub or not saved there: it says what to do. This
   does not stop the start.
-- A running app that says it can't update itself is not a start problem. Its AI Manager key is missing or does not work.
-  Paste a working key, **Save**, **Restart**.
+- A running app that says it can't update itself is not a start problem. The page **Update** says why. When the AI Manager
+  key is missing or does not work, paste a working one, **Save**, **Restart**. When the disk is full, free some space and
+  press **Update now** on that page.
 
 ## After the setup
 
