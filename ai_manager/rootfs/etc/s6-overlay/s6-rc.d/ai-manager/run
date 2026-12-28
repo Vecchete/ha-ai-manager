@@ -4,8 +4,9 @@
 # the boot, which put it in the engine's secret stash.
 exec 2>&1
 checkout=/data/app/ai-manager/ai-manager
-if [ ! -x "$checkout" ]; then
-    echo "[ai-manager] $checkout is missing, the boot did not seed it. Retrying in 30 seconds."
+# An empty one would end well and be started again every second.
+if [ ! -x "$checkout" ] || [ ! -s "$checkout" ]; then
+    echo "[ai-manager] $checkout is missing or empty, the boot did not seed it. Retrying in 30 seconds."
     sleep 30
     exit 1
 fi

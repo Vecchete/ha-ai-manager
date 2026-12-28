@@ -4,9 +4,10 @@ It runs as root, once per container start, as the init-ai-manager oneshot. It lo
 Assistant is open to the app: without that the app does not start. A new install then asks GitHub what the person's
 token may do, and does not start with one that GitHub refuses or that lacks a right. AI Manager itself, the engine, is a
 git checkout in /data/app/ai-manager that updates itself from GitHub. The image holds no copy of it, only the name of the
-commit it was tested with. The boot clones the checkout at the first start, keeps it from being older than the image or
-newer than the image can serve, and gives it what only root can: the folders and their owners, the key that reads the
-engine's repository, the certificate of the LAN ports, and what the Supervisor says about this app.
+commit it was tested with. The boot clones the checkout at the first start, puts back what a power cut took from it,
+keeps it from being older than the image or newer than the image can serve, and gives it what only root can: the folders
+and their owners, the key that reads the engine's repository, the certificate of the LAN ports, and what the Supervisor
+says about this app.
 
 Every step is idempotent and a step that fails is logged and does not stop the next. Four things end in an exit code:
 a system that is closed, because Protection mode is on, a new install with a GitHub token that does not do, a new
@@ -16,6 +17,7 @@ install that cannot fetch the engine, and a wrong command line.
 from __future__ import annotations
 
 import base64
+import hashlib
 import http.client
 import ipaddress
 import json
@@ -57,6 +59,8 @@ GITHUB_HOST_KEYS = (
 # What git says when GitHub answered and said no. Anything else is the network's.
 REFUSED_BY_GITHUB = ("Permission denied (publickey)", "Repository not found", "could not read Username",
                      "Authentication failed")
+# What git says when it can't read a checkout for a reason that a new one would not change.
+NOT_DAMAGED = ("dubious ownership", "ermission denied", "No space left")
 # Lines git adds to every failure over ssh, which say nothing about this one.
 GIT_ADDS = ("fatal: Could not read from remote repository.", "Please make sure you have the correct access rights",
             "and the repository exists.")
@@ -460,6 +464,8 @@ class Boot:
             ) -> subprocess.CompletedProcess[str]:
         command = [*self.as_agent(), "git", *(["-C", str(cwd)] if cwd else []), *args]
         env = self.env() if self.agent_ids else {**os.environ, "HOME": str(self.home), "GIT_TERMINAL_PROMPT": "0"}
+        # Never a repository around the checkout, when git doesn't take the damaged one for one.
+        env["GIT_CEILING_DIRECTORIES"] = str(self.app)
         return subprocess.run(command, capture_output=True, text=True, env=env, timeout=timeout, check=check)
 
     def chown(self, path: Path, recursive: bool = False) -> None:
@@ -747,15 +753,69 @@ class Boot:
         return int(text) if text.isdigit() else None
 
     def usable_checkout(self) -> bool:
-        return ((self.checkout / ".git").exists()
-                and self.git("rev-parse", "--verify", "HEAD", cwd=self.checkout).returncode == 0)
+        """Whether git can work with the checkout: it reads its commit, the folders of it and the index."""
+        if not (self.checkout / ".git").exists():
+            return False
+        for command in (("status", "--porcelain"), ("rev-parse", "--verify", "HEAD^{commit}")):
+            done = self.git(*command, cwd=self.checkout)
+            if done.returncode:
+                return any(words in done.stderr for words in NOT_DAMAGED)
+        return True
+
+    def index_whole(self) -> bool:
+        """Whether the checkout's index ends with its own checksum, or with none. git does not look, and reads names that
+        are nowhere from an index that was cut."""
+        try:
+            data = (self.checkout / ".git" / "index").read_bytes()
+        except OSError:
+            return False
+        return len(data) > 20 and data[-20:] in (hashlib.sha1(data[:-20]).digest(), bytes(20))
+
+    def lost_files(self) -> list[str]:
+        """The checkout's files that are gone or have no byte, although git knows a content of them."""
+        listed = self.git("ls-files", "-z", "--modified", cwd=self.checkout).stdout.split("\0")
+        return [name for name in dict.fromkeys(listed) if name and not (self.checkout / name).is_symlink()
+                and not ((self.checkout / name).exists() and (self.checkout / name).stat().st_size)]
+
+    def mend_checkout(self) -> None:
+        """Put back what a power cut took from the checkout, from its own history and without the network. Linux writes
+        the last half a minute to the disk late, so the files an update had just written are left without a byte, the
+        command that starts the engine among them. The engine can't repair itself then: this runs before it. A file
+        with another content is somebody's change and stays."""
+        if not (self.checkout / ".git").is_dir() or (self.checkout / ".developer").exists():
+            return
+        if not self.index_whole() or not self.usable_checkout():
+            # Made again from the history there is, the files stay as they are. Where the history is what is damaged,
+            # the index goes back: it still knows which files are whole.
+            index = self.checkout / ".git" / "index"
+            aside = index.with_name("index.damaged")
+            if index.exists():
+                index.replace(aside)
+            if self.git("reset", "--quiet", cwd=self.checkout).returncode == 0:
+                aside.unlink(missing_ok=True)
+            elif aside.exists():
+                aside.replace(index)
+        lost = self.lost_files()
+        if lost and self.git("checkout", "--quiet", "--", *lost, cwd=self.checkout).returncode == 0:
+            self.log(f"{len(lost)} files of AI Manager had no content any more, as a power cut leaves them. They are back")
+
+    def whole_files(self) -> bool:
+        """Whether the engine can start from the files there are, whatever its history looks like."""
+        command = self.checkout / "ai-manager"
+        return command.is_file() and command.stat().st_size > 0 and not self.lost_files()
 
     def prepare_checkout(self) -> str:
         """Seed, fast-forward or reset the checkout. Returns what happened, for the tests and the log, or a key of
         NO_SERVICE when there is no checkout and none could be made."""
         commit = self.image_commit()
+        self.step("the files of the checkout", self.mend_checkout)
         if not self.usable_checkout():
-            return self.seed(commit)
+            done = self.seed(commit)
+            if done in NO_SERVICE and self.whole_files():
+                # After a power cut the router is often not back yet. The next start asks for a new history again.
+                self.log("git can't read the history of the checkout. AI Manager starts with the files it has")
+                return "left"
+            return done
         if not commit:
             return "current"  # an image built by hand names no commit
         if not self.has_commit(commit) and not self.fetch_commit(commit):

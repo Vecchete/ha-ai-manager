@@ -467,6 +467,21 @@ def test_a_watcher_that_runs_is_left_alone(tmp_path):
     assert calls.read_text(encoding="utf-8").split() == ["engine"]
 
 
+def test_an_empty_command_is_not_started_every_second(tmp_path):
+    """A power cut can leave it without a byte. The shell would run it, and it would end well."""
+    data, stubs = tmp_path / "data", tmp_path / "bin"
+    for folder in (stubs, data / "app" / "ai-manager"):
+        folder.mkdir(parents=True)
+    (stubs / "sleep").write_text('#!/bin/sh\necho "waits $1"\n', encoding="utf-8")
+    (data / "app" / "ai-manager" / "ai-manager").touch()
+    for file in (stubs / "sleep", data / "app" / "ai-manager" / "ai-manager"):
+        file.chmod(0o755)
+    script = (APP / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d" / "ai-manager" / "run").read_text(encoding="utf-8")
+    done = subprocess.run(["bash", "-c", script.replace("/data/", f"{data}/")], env={"PATH": f"{stubs}:/usr/bin:/bin"},
+                          capture_output=True, text=True, timeout=20)
+    assert done.returncode == 1 and "is missing or empty" in done.stdout and "waits 30" in done.stdout
+
+
 def test_the_engines_watcher_is_where_the_image_looks_for_it(service):
     update = (service / "src" / "scripts" / "lib" / "self-update.sh").read_text(encoding="utf-8")
     for words in ("$state/update-trial", "$state/update-watch/self-update.sh", '"${1:-}" = "watch"',

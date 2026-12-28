@@ -417,6 +417,122 @@ def test_a_broken_checkout_is_set_aside_and_seeded_again(tmp_path, service):
     assert any(p.name.startswith("ai-manager.broken-") for p in boot.app.iterdir())
 
 
+# what a power cut leaves ---------------------------------------------------------------------------------------
+
+def installed(tmp_path, service, rev=None) -> aim_boot.Boot:
+    """An install that ran before, at the image's commit."""
+    boot = make_boot(tmp_path, service, rev=rev)
+    boot.app.mkdir(parents=True)
+    assert boot.prepare_checkout() == "seeded"
+    boot.lines.clear()
+    return boot
+
+
+def files(boot) -> dict:
+    return {path.name: path.read_bytes() for path in boot.checkout.iterdir() if path.is_file()}
+
+
+def empty_objects(boot, *names: str) -> None:
+    """Objects of git without a byte, its newest commit and folder when none is named: it does not write them to the disk
+    at once. A clone of a folder shares the files of its objects, so each is taken away and made again."""
+    for name in names or git("rev-parse", "HEAD", "HEAD^{tree}", cwd=boot.checkout).split():
+        file = boot.checkout / ".git" / "objects" / name[:2] / name[2:]
+        file.unlink()
+        file.touch()
+
+
+def test_files_without_a_byte_come_back_and_a_change_stays(tmp_path, service):
+    boot = installed(tmp_path, service)
+    whole = files(boot)
+    (boot.checkout / "ai-manager").write_bytes(b"")
+    (boot.checkout / "container-contract").unlink()
+    (boot.checkout / "note.txt").write_text("my change", encoding="utf-8")
+    boot.prepare_checkout()
+    assert files(boot) == {**whole, "note.txt": b"my change"}
+    assert os.access(boot.checkout / "ai-manager", os.X_OK)
+    assert boot.lines == ["2 files of AI Manager had no content any more, as a power cut leaves them. They are back"]
+    boot.lines.clear()
+    boot.prepare_checkout()
+    assert boot.lines == [] and files(boot)["note.txt"] == b"my change"
+
+
+def test_an_install_with_lost_files_follows_the_image_again(tmp_path, service):
+    repo, first, second = service
+    old = installed(tmp_path, service, rev=first)
+    (old.checkout / "note.txt").write_bytes(b"")
+    new = make_boot(tmp_path, service, rev=second)
+    assert new.prepare_checkout() == "fast-forwarded"
+    assert head(new.checkout) == second and git("status", "--porcelain", cwd=new.checkout) == ""
+
+
+@pytest.mark.parametrize("damage", ["empty", "cut", "zeros", "gone"])
+def test_a_damaged_index_is_made_again(tmp_path, service, damage):
+    boot = installed(tmp_path, service)
+    index, whole = boot.checkout / ".git" / "index", files(boot)
+    data = index.read_bytes()
+    index.write_bytes({"empty": b"", "cut": data[:-30], "zeros": bytes(len(data)), "gone": b""}[damage])
+    if damage == "gone":
+        index.unlink()
+    (boot.checkout / "ai-manager").write_bytes(b"")
+    assert boot.prepare_checkout() == "current"
+    assert files(boot) == whole and git("status", "--porcelain", cwd=boot.checkout) == ""
+    assert not (index.parent / "index.damaged").exists() and not boot.problems
+
+
+def test_a_damaged_history_is_fetched_again(tmp_path, service):
+    boot = installed(tmp_path, service)
+    empty_objects(boot)
+    assert boot.prepare_checkout() == "seeded"
+    assert head(boot.checkout) == service[2] and git("status", "--porcelain", cwd=boot.checkout) == ""
+
+
+def test_a_damaged_history_stops_no_start_while_github_is_away(tmp_path, service, github):
+    """After a power cut the router is often back later than this machine."""
+    boot = installed(tmp_path, service)
+    whole = files(boot)
+    empty_objects(boot)
+    boot.service_ssh = boot.service_https = github.address
+    github.answer(UNREACHED)
+    assert boot.prepare_checkout() == "left"
+    assert files(boot) == whole
+    assert boot.lines[-1] == "git can't read the history of the checkout. AI Manager starts with the files it has"
+    # Once GitHub answers, a start brings a new history.
+    github.answer("")
+    assert boot.prepare_checkout() == "seeded"
+
+
+@pytest.mark.parametrize("lost", ["ai-manager", "note.txt"])
+def test_without_whole_files_and_without_a_history_it_says_why(tmp_path, service, github, lost):
+    boot = installed(tmp_path, service)
+    empty_objects(boot)
+    (boot.checkout / lost).write_bytes(b"")
+    empty_objects(boot, git("hash-object", str(service[0] / lost), cwd=service[0]))
+    boot.service_ssh = boot.service_https = github.address
+    github.answer(UNREACHED)
+    assert boot.prepare_checkout() == "not reached"
+
+
+def test_files_of_somebody_else_are_no_damage(tmp_path, service):
+    boot = installed(tmp_path, service)
+    real = boot.git
+
+    def refuses(*args, **kwargs):
+        if args[0] in ("status", "rev-parse"):
+            return subprocess.CompletedProcess(args, 128, "", "fatal: detected dubious ownership in repository at 'x'\n")
+        return real(*args, **kwargs)
+
+    boot.git = refuses
+    assert boot.usable_checkout()
+
+
+def test_a_developers_checkout_is_left_alone(tmp_path, service):
+    boot = installed(tmp_path, service)
+    (boot.checkout / ".developer").touch()
+    (boot.checkout / "note.txt").write_bytes(b"")
+    boot.prepare_checkout()
+    assert (boot.checkout / "note.txt").read_bytes() == b""
+
+
 # the AI Manager key --------------------------------------------------------------------------------------------
 
 def with_key(boot, key) -> aim_boot.Boot:
