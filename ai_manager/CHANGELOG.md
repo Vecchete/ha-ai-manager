@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.1
+
+- After a power cut, AI Manager starts again by itself, also when the cut left some of its own files empty. They come
+  back.
+- With AI Manager's own update at the same time:
+  - A power cut or a full disk loses none of your choices, such as the servers that are on and your automations.
+  - The page **Update** says when AI Manager can't update itself, and what to do.
+  - Back leads to the place where you left a page.
+
 ## 0.18.0
 
 - A dot on the tab **Terminal** says that an agent there waits for you: it is done, it asks something or it stopped
