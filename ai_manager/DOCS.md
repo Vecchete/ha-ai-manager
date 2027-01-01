@@ -355,10 +355,11 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
 - To forbid acting for all of them, choose **Only look** on the page **Automations**.
 - Only an administrator, or an automation, can use it.
 - Two run at once and the rest wait. There is a limit of runs in an hour, and a time limit for each.
-- The page lists the last 1,000 runs in a table, 10 to a page: what was asked, when and by which automation, how it
-  ended, how long it took, the tokens it used, and how much of your account's limits was used before and after. You can
-  search it, sort it by a column, and export it as a file for Excel. The second number of the limits comes up to five
-  minutes after the run.
+- The page lists the runs of the last 30 days in a table, 10 to a page: what was asked, when and by which automation, how
+  it ended, how long it took, the tokens it used, and how much of your account's limits was used before and after. Beside
+  the search you choose another period, all runs, or **Custom dates** for the days from one date to another. You can
+  search the table, sort it by a column, and export what it shows as a file for Excel. The newest 1,000 runs are kept. The
+  second number of the limits comes up to five minutes after the run.
 - Press a question in that table to read what the agent answered. The **i** of a run names the agents that had no room
   or could not finish. A request that comes to nothing again and again within an hour is one row that says how often.
 - Each run uses your plan or key.
