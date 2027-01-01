@@ -333,15 +333,18 @@ actions:
 
 The two blueprints are **When something goes wrong, ask why** and **Ask at a fixed time**.
 
-- **Flex** chooses the agent for you. A Flex profile says which agents answer, in which order and with which model. A
-  question goes to the first of them that has room in its limits. When that one can't finish, the next one gets the same
-  question.
+- **Flex** chooses the agent for you. A Flex profile says which agents answer, in which order, with which model and at
+  which effort. A question goes to the first of them that has room in its limits. When that one can't finish, the next
+  one gets the same question.
 - Make as many profiles as you like under **Flex** on the page **Automations**: one for a small look every evening with a
   light model, one that asks Codex first. The button **+** makes one. From two on, the list **Profile** there chooses the
   one you see and change.
+- Press the model of an agent in a profile to choose its model and its effort. The effort is how long the model thinks
+  before it answers: **Low** for a quick look, **High** for finding a cause. More effort takes longer and uses more of
+  your limits. Without a choice the agent works as in your own sessions: Claude Code and Codex at **Extra high**.
 - In the action, choose one at **Flex profile**. Without one, the default profile answers.
-- The models in a profile are for automations. Your own sessions keep theirs. When a model has no room, the agent answers
-  with its default.
+- The models and efforts in a profile are for automations. Your own sessions keep theirs. When a model has no room, the
+  agent answers with its default, at the same effort.
 - Or leave it to an agent: "Every evening, look over the house and tell me what needs me, with a cheap model." It makes
   the automation and its profile.
 - An automation only looks unless you tell that one to act. A run that only looks reads your house and searches the web.
@@ -355,8 +358,9 @@ The two blueprints are **When something goes wrong, ask why** and **Ask at a fix
 - The page lists the last 1,000 runs in a table, 10 to a page: what was asked, when and by which automation, how it
   ended, how long it took, the tokens it used, and how much of your account's limits was used before and after. You can
   search it, sort it by a column, and export it as a file for Excel. The second number of the limits comes up to five
-  minutes after the run. The **i** of a run names the agents that had no room or could not finish. A request that comes
-  to nothing again and again within an hour is one row that says how often.
+  minutes after the run.
+- Press a question in that table to read what the agent answered. The **i** of a run names the agents that had no room
+  or could not finish. A request that comes to nothing again and again within an hour is one row that says how often.
 - Each run uses your plan or key.
 
 Don't use it for what a plain automation can do, for what must happen at once, or where a wrong answer could hurt
