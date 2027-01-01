@@ -512,6 +512,9 @@ do by itself. Ask an agent, for example:
 Before a change to the system, the agent says what it will change, how long the change lasts and how it goes back.
 It makes the change after your yes. Its instructions say so. It is no lock.
 
+AI Manager itself puts one small program on the system, **App startup repair**. You can turn it off under **Admin**,
+**About**, **Features**.
+
 AI Manager **does not start while Protection mode is on**: it stops, and says so in its log and in a notification.
 
 What it means:
@@ -533,6 +536,23 @@ erase the machine. To check the way, run `ai-manager app shell 'cat /etc/os-rele
 OS.
 
 There is no way to keep AI Manager and close the system to it.
+
+## App startup repair
+
+Home Assistant OS 17.0 to 19.0 has a rare fault: after a start of the machine no app starts any more, AI Manager
+neither, and a restart does not help. Home Assistant itself still opens, but only while the machine has internet. The
+fault is known: `https://github.com/home-assistant/operating-system/issues/5338`.
+
+AI Manager repairs it by itself. On a machine with the fault you find the switch under **Admin**, then **About**, then
+**Features**. It is on until you turn it off.
+
+- **What it does**: it puts one small program on the machine. It runs for a moment at every start, before the apps.
+  When the machine has lost the network that the apps use among themselves, it removes what is left of it, and Home
+  Assistant makes a new one. That takes about a second. If the machine can't make a new one at that start, it restarts
+  once.
+- **What it leaves alone**: your router, your Wi-Fi and your internet connection.
+- **When it goes**: when you turn it off, when you remove AI Manager, and when an update of Home Assistant OS is free
+  of the fault.
 
 ## Stopping and removing
 
@@ -562,6 +582,14 @@ What stays, for you to remove if you want:
   they need. An agent that is using one loses it for up to half a minute. If memory stays short, turn heavy tools off
   on the **MCP** page, such as the browsers and reading text in pictures.
 - **The install stops with "An unknown error occurred"**: the download was cut off. Press **Install** again.
+- **No app starts any more, AI Manager neither**, after a start of the machine, and a restart does not help: a rare
+  fault of Home Assistant OS. AI Manager can't help then, so do it by hand, with a screen and a keyboard on the machine:
+  1. When the screen shows `ha >`, type `login`. When it stays at `Waiting for the Home Assistant CLI to be ready`,
+     press Ctrl+C. Both lead to a line that begins with `#`.
+  2. Type `docker network rm hassio`. It answers `hassio`.
+  3. Type `reboot`.
+
+  With AI Manager installed you should not meet it: see **App startup repair**.
 - **The app does not start**: the GitHub token is missing. Home Assistant itself refuses to start it and asks for
   that option. Paste the token into **Configuration**.
 - **The app stops right after its start**, or after an update: Protection mode is on, or it is a new install whose
