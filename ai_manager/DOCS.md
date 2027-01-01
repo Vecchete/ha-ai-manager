@@ -261,7 +261,7 @@ They run with full access, without asking before each step. They run as the user
 
 Each agent can have several accounts.
 
-- **+** adds an account.
+- **+** adds an account. It goes to the end of the list and waits for its turn.
 - **Rotation** moves to the next account with room when the one in use runs out. The arrows change the order.
 - **Use** makes an account the one new sessions run on, and turns rotation off, so your choice stays.
 - The button with a model's name sets the model that the sessions you open on that account start with. Claude Code and
